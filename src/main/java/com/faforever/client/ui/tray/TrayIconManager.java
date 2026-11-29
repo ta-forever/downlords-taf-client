@@ -28,7 +28,9 @@ import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -45,6 +47,12 @@ public class TrayIconManager implements InitializingBean {
   private final ApplicationContext applicationContext;
   private final TaskService taskService;
   private int badgeCount;
+  /**
+   * Un-badged tray icons by dimension. {@link javafx.scene.text.Font#loadFont(java.io.InputStream, double)} writes a
+   * temp file and registers a new native font face on EVERY call (never released), so generating the icon on each badge
+   * update leaked ~5 font faces + temp files per event. Only touched on the FX thread.
+   */
+  private final Map<Integer, Image> baseIconCache = new HashMap<>();
 
   @Override
   public void afterPropertiesSet() {
@@ -69,11 +77,11 @@ public class TrayIconManager implements InitializingBean {
       List<Image> icons;
       if (badgeCount < 1) {
         icons = IntStream.range(4, 9)
-            .mapToObj(power -> generateTrayIcon((int) Math.pow(2, power)))
+            .mapToObj(power -> getTrayIcon((int) Math.pow(2, power)))
             .collect(Collectors.toList());
       } else {
         icons = IntStream.range(4, 9)
-            .mapToObj(power -> generateTrayIcon((int) Math.pow(2, power)))
+            .mapToObj(power -> getTrayIcon((int) Math.pow(2, power)))
             .map(image -> addBadge(image, badgeCount))
             .collect(Collectors.toList());
 
@@ -109,6 +117,10 @@ public class TrayIconManager implements InitializingBean {
     appIconGraphics.setColor(java.awt.Color.WHITE);
     appIconGraphics.drawString(numberText, numberX, numberY);
     return SwingFXUtils.toFXImage(appIcon, new WritableImage(appIcon.getWidth(), appIcon.getHeight()));
+  }
+
+  private Image getTrayIcon(int dimension) {
+    return baseIconCache.computeIfAbsent(dimension, this::generateTrayIcon);
   }
 
   private Image generateTrayIcon(int dimension) {
