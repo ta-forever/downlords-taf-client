@@ -53,6 +53,10 @@ public class TrayIconManager implements InitializingBean {
    * update leaked ~5 font faces + temp files per event. Only touched on the FX thread.
    */
   private final Map<Integer, Image> baseIconCache = new HashMap<>();
+  /** Badge number currently on the stage icons; -1 = never set. FX thread only. */
+  private int renderedBadgeCount = -1;
+  /** Outstanding Windows taskbar-flash task, if any. FX thread only. */
+  private TaskBarFlashTask pendingFlashTask;
 
   @Override
   public void afterPropertiesSet() {
@@ -74,22 +78,34 @@ public class TrayIconManager implements InitializingBean {
         throw new IllegalStateException("No delta nor new value is available");
       }
 
+      if (badgeCount >= 1 && org.bridj.Platform.isWindows()
+          && (gameService.getCurrentGame() == null || gameService.getCurrentGameStatus() == GameStatus.STAGING)
+          && !StageHolder.getStage().isFocused()
+          && (pendingFlashTask == null || pendingFlashTask.getFuture().isDone())) {
+        // One outstanding task is enough: it already flashes until the window is focused. Submitting one per badge
+        // event parked a pool thread (plus a stage focus listener) per chat message while unfocused.
+        pendingFlashTask = applicationContext.getBean(TaskBarFlashTask.class);
+        taskService.submitTask(pendingFlashTask);
+      }
+
+      // Re-rendering 5 badged icon sizes and replacing the stage icons is not free; skip it when the number shown
+      // has not changed.
+      int shownCount = Math.max(badgeCount, 0);
+      if (shownCount == renderedBadgeCount) {
+        return;
+      }
+      renderedBadgeCount = shownCount;
+
       List<Image> icons;
-      if (badgeCount < 1) {
+      if (shownCount < 1) {
         icons = IntStream.range(4, 9)
             .mapToObj(power -> getTrayIcon((int) Math.pow(2, power)))
             .collect(Collectors.toList());
       } else {
         icons = IntStream.range(4, 9)
             .mapToObj(power -> getTrayIcon((int) Math.pow(2, power)))
-            .map(image -> addBadge(image, badgeCount))
+            .map(image -> addBadge(image, shownCount))
             .collect(Collectors.toList());
-
-        if ((gameService.getCurrentGame() == null || gameService.getCurrentGameStatus() == GameStatus.STAGING) &&
-            !StageHolder.getStage().isFocused() ) {
-          TaskBarFlashTask task = applicationContext.getBean(TaskBarFlashTask.class);
-          taskService.submitTask(task).getFuture();
-        }
       }
       StageHolder.getStage().getIcons().setAll(icons);
     });

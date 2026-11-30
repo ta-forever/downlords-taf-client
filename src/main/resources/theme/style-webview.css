@@ -15,6 +15,28 @@ html, body {
   font-size: 14px;
 }
 
+/* Style the scrollbar in CSS so WebKit draws it itself. JavaFX-WebKit's native scrollbar (drawn via a JavaFX
+   ScrollBar widget) repaints from a WebKit timer ~6-13x/s for as long as the page overflows, even when idle; with
+   -Dprism.dirtyopts=false each of those repaints redraws the whole window (measured: render thread 2% -> 11-25%). */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(160, 160, 160, 0.5);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(200, 200, 200, 0.7);
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
 a {
   /* Use same as -fx-accent */
   color: #2b71d9;
