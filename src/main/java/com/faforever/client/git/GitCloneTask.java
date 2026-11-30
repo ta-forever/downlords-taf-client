@@ -1,10 +1,6 @@
 package com.faforever.client.git;
 
 import com.faforever.client.task.CompletableTask;
-import com.jcraft.jsch.JSch;
-import com.jcraft.jsch.JSchException;
-import com.jcraft.jsch.Session;
-import lombok.SneakyThrows;
 import org.apache.tomcat.util.http.fileupload.FileUtils;
 import org.eclipse.jgit.api.CloneCommand;
 import org.eclipse.jgit.api.CreateBranchCommand.SetupUpstreamMode;
@@ -12,17 +8,11 @@ import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.lfs.BuiltinLFS;
 import org.eclipse.jgit.lib.Constants;
 import org.eclipse.jgit.lib.ProgressMonitor;
-import org.eclipse.jgit.transport.SshSessionFactory;
-import org.eclipse.jgit.transport.SshTransport;
 import org.eclipse.jgit.transport.URIish;
-import org.eclipse.jgit.transport.ssh.jsch.JschConfigSessionFactory;
-import org.eclipse.jgit.transport.ssh.jsch.OpenSshConfig.Host;
-import org.eclipse.jgit.util.FS;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.config.ConfigurableBeanFactory;
 import org.springframework.context.annotation.Scope;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 
 import javax.inject.Inject;
@@ -154,29 +144,6 @@ public class GitCloneTask extends CompletableTask<Void> implements ProgressMonit
           .setRepository(cloneCommand.getRepository())
           .call();
 
-
-      if (remoteUrl.startsWith("ssh")) {
-        SshSessionFactory sshSessionFactory = new JschConfigSessionFactory() {
-          @Override
-          protected void configure(Host host, Session session) {
-          }
-
-          @SneakyThrows
-          @Override
-          protected JSch createDefaultJSch(FS fs) throws JSchException {
-            String sshHome = new ClassPathResource("/.ssh").getURI().getPath();
-            fs.setUserHome(new File(sshHome).getParentFile());
-            JSch jsch = super.createDefaultJSch(fs);
-            return jsch;
-          }
-        };
-        SshSessionFactory.setInstance(sshSessionFactory);
-
-        cloneCommand.setTransportConfigCallback(transport -> {
-          SshTransport sshTransport = (SshTransport) transport;
-          sshTransport.setSshSessionFactory(sshSessionFactory);
-        });
-      }
 
       Git git = cloneCommand.call();
       return null;
