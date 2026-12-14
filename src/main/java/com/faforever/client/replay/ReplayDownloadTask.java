@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.Assert;
 
 import javax.inject.Inject;
+import java.io.FileNotFoundException;
 import java.io.InputStream;
 import java.lang.invoke.MethodHandles;
 import java.net.HttpURLConnection;
@@ -61,6 +62,14 @@ public class ReplayDownloadTask extends CompletableTask<Path> {
       replayUrl = new URL(urlConnection.getHeaderFields().get("Location").get(0));
       urlConnection = (HttpURLConnection) replayUrl.openConnection();
       urlConnection.setInstanceFollowRedirects(true);
+    }
+
+    // Replays are served from a public bucket that allows anonymous reads but not listing, so a
+    // Replay that isn't archived yet answers 403 rather than 404. Both mean "not available yet",
+    // which callers show as a friendly try-again-later instead of an error.
+    int responseCode = urlConnection.getResponseCode();
+    if (responseCode == HttpURLConnection.HTTP_NOT_FOUND || responseCode == HttpURLConnection.HTTP_FORBIDDEN) {
+      throw new FileNotFoundException("Replay " + replayId + " not available (HTTP " + responseCode + ") at " + replayUrl);
     }
 
     try (InputStream inputStream = urlConnection.getInputStream()) {
