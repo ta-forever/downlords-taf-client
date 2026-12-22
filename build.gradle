@@ -158,6 +158,8 @@ compileTestJava {
   // whose tests we have actively maintained and which are known to
   // compile cleanly.
   include '**/player/**'
+  // Change password: the API takes form fields only, JSON gets a 400.
+  include '**/api/ChangePasswordRequestTest.java'
   include '**/tournament/**'
   // Ladder Points (LADDER_POINTS_DESIGN.md) — new, self-contained package.
   include '**/ladder/**'

@@ -544,12 +544,12 @@ public class FafApiAccessorImpl implements FafApiAccessor, InitializingBean {
 
   @Override
   public void changePassword(String username, String currentPasswordHash, String newPasswordHash) {
-    java.util.Map<String, String> body = java.util.Map.of(
-        "currentPassword", currentPasswordHash,
-        "newPassword", newPasswordHash
-    );
+    // The API reads form fields here and answers 400 to JSON
+    MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+    form.add("currentPassword", currentPasswordHash);
+    form.add("newPassword", newPasswordHash);
 
-    post("/users/changePassword", body, true);
+    post("/users/changePassword", form, true);
   }
 
   @Override
