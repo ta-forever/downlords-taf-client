@@ -1,5 +1,6 @@
 package com.faforever.client.fx;
 
+import com.faforever.client.os.OsUtils;
 import com.google.common.collect.Sets;
 import com.sun.jna.Platform;
 import com.sun.jna.platform.win32.User32;
@@ -56,7 +57,7 @@ public class PlatformService {
         path = path.getParent();
       }
       ProcessBuilder builder = new ProcessBuilder("xdg-open", path.toAbsolutePath().toString());
-      builder.start();
+      OsUtils.startDiscardingOutput(builder);
     }
   }
 

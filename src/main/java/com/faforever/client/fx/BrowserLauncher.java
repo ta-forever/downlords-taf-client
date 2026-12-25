@@ -5,6 +5,7 @@ import com.faforever.client.notification.Action;
 import com.faforever.client.notification.ImmediateNotification;
 import com.faforever.client.notification.NotificationService;
 import com.faforever.client.notification.Severity;
+import com.faforever.client.os.OsUtils;
 import com.faforever.client.preferences.BrowserOption;
 import com.faforever.client.preferences.PreferencesService;
 import javafx.geometry.Insets;
@@ -132,7 +133,7 @@ public class BrowserLauncher {
       return;
     }
     try {
-      new ProcessBuilder(exe.toString(), url).start();
+      OsUtils.startDiscardingOutput(new ProcessBuilder(exe.toString(), url));
       log.info("Opened the viewer in {} ({})", option, exe);
     } catch (IOException e) {
       log.warn("Could not launch {} at {}; using the system default", option, exe, e);

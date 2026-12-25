@@ -39,6 +39,8 @@ public class DemoFile {
     processBuilder.command(command);
     log.info("{}", LogRedactUtil.redactCommand(processBuilder.command()));
 
+    // only stdout is read below; unread stderr (Wine is chatty) would fill its pipe and block the replayer
+    processBuilder.redirectError(ProcessBuilder.Redirect.DISCARD);
     Process process = processBuilder.start();
     BufferedReader input = new BufferedReader(new InputStreamReader(process.getInputStream()));
 

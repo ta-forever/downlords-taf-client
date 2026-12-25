@@ -101,6 +101,19 @@ public final class OsUtils {
     return thread;
   }
 
+  /**
+   * Starts a process whose output nobody reads, sending stdout and stderr to the null device.
+   * <p>
+   * With the default pipes, a process (or anything that inherits them, such as TotalA.exe under talauncher) blocks
+   * forever once it has written 64 KB. Wine's fixme messages alone can do that within seconds.
+   */
+  public static Process startDiscardingOutput(ProcessBuilder processBuilder) throws IOException {
+    return processBuilder
+        .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+        .redirectError(ProcessBuilder.Redirect.DISCARD)
+        .start();
+  }
+
   public static void gobbleLines(InputStream stream, Consumer<String> lineConsumer) {
     Thread thread = new Thread(() -> noCatch(() -> {
       try (BufferedReader bufferedReader = new BufferedReader(new InputStreamReader(stream))) {

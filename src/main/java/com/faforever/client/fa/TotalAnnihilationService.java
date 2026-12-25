@@ -9,6 +9,7 @@ import com.faforever.client.library.LibraryCommands;
 import com.faforever.client.library.LibraryGameInfo;
 import com.faforever.client.library.LibraryLaunchPlan;
 import com.faforever.client.library.LibraryService;
+import com.faforever.client.os.OsUtils;
 import com.faforever.client.player.Player;
 import com.faforever.client.preferences.MaxPacketSizeOption;
 import com.faforever.client.preferences.PreferencesService;
@@ -621,13 +622,13 @@ public class TotalAnnihilationService {
         for (String executable : openAnnihilation ? List.of("gpgnet4ta") : List.of("dplaysvr.exe", "gpgnet4ta")) {
           ProcessBuilder processBuilder = new ProcessBuilder();
           processBuilder.command(List.of("killall", executable));
-          processBuilder.start().waitFor();
+          OsUtils.startDiscardingOutput(processBuilder).waitFor();
         }
       } else if (org.bridj.Platform.isWindows()) {
         for (String executable : List.of("gpgnet4ta.exe")) {
           ProcessBuilder processBuilder = new ProcessBuilder();
           processBuilder.command(List.of("taskkill", "/F", "/IM", executable));
-          processBuilder.start().waitFor();
+          OsUtils.startDiscardingOutput(processBuilder).waitFor();
         }
       }
     } catch (InterruptedException e) {
@@ -646,8 +647,6 @@ public class TotalAnnihilationService {
     // Redact before logging: the gpgnet4ta command line carries --hashtoken <api access token>.
     // The ProcessBuilder keeps the real command.
     logger.info("{}", LogRedactUtil.redactCommand(processBuilder.command()));
-    Process process = processBuilder.start();
-
-    return process;
+    return OsUtils.startDiscardingOutput(processBuilder);
   }
 }

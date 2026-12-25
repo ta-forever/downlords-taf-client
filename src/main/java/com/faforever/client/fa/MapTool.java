@@ -2,6 +2,7 @@ package com.faforever.client.fa;
 
 import com.faforever.client.map.MapService.PreviewType;
 import com.faforever.client.map.MapService.PreviewOverlayType;
+import com.faforever.client.os.OsUtils;
 import com.faforever.client.util.LogRedactUtil;
 
 import com.google.gson.Gson;
@@ -151,6 +152,8 @@ public class MapTool {
 
     final String UNIT_SEPARATOR = Character.toString((char)0x1f);
     Process process = processBuilder.start();
+    // read alongside stdout: left until afterwards, a full stderr pipe would block maptool and so the loop below
+    OsUtils.gobbleLines(process.getErrorStream(), logger::error);
 
     BufferedReader input = new BufferedReader(new InputStreamReader(process.getInputStream()));
 
@@ -170,12 +173,6 @@ public class MapTool {
       }
     }
     input.close();
-
-    BufferedReader err = new BufferedReader(new InputStreamReader(process.getErrorStream()));
-    while ((line = err.readLine()) != null) {
-      logger.error(line);
-    }
-    err.close();
 
     try {
       int exitCode = process.waitFor();

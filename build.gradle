@@ -184,6 +184,8 @@ compileTestJava {
   // biggest JVM-crash source) and closes the backslash-escape hole in the old quoting.
   include '**/chat/ChatJsQuoteTest.java'
   include '**/util/LogTailUtilTest.java'
+  // Launched processes must not block on an unread output pipe (TA froze under Wine).
+  include '**/os/OsUtilsDiscardOutputTest.java'
   // Pins the team-card aggregate: one unplaced player must not invert which team reads as stronger
   // (the game-192813 regression). Self-contained, pure static helper.
   include '**/util/RatingUtilTest.java'

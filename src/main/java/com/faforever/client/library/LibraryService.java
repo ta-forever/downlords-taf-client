@@ -6,6 +6,7 @@ import com.faforever.client.fa.oa.OaLibraryNavigator;
 import com.faforever.client.fa.oa.OaPolicy;
 import com.faforever.client.fa.oa.OaVersion;
 import com.faforever.client.library.OaContentListing.ListedMap;
+import com.faforever.client.os.OsUtils;
 import com.faforever.client.preferences.PreferencesService;
 import com.faforever.client.update.ClientConfiguration.OaMod;
 import javafx.beans.property.ObjectProperty;
@@ -363,9 +364,8 @@ public class LibraryService {
   }
 
   private static CompletableFuture<Void> startProcess(List<String> command) throws IOException {
-    Process process = new ProcessBuilder(command)
-        .directory(Path.of(command.get(0)).toAbsolutePath().getParent().toFile())
-        .start();
+    Process process = OsUtils.startDiscardingOutput(new ProcessBuilder(command)
+        .directory(Path.of(command.get(0)).toAbsolutePath().getParent().toFile()));
     return process.onExit().thenApply(exited -> null);
   }
 

@@ -1,5 +1,6 @@
 package com.faforever.client.fa.oa;
 
+import com.faforever.client.os.OsUtils;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.IOException;
@@ -60,7 +61,7 @@ final class DirectPlayPort {
 
   private static void stopWineDirectPlayService() {
     try {
-      new ProcessBuilder("pkill", "-f", "dplaysvr.exe").redirectErrorStream(true).start().waitFor();
+      OsUtils.startDiscardingOutput(new ProcessBuilder("pkill", "-f", "dplaysvr.exe")).waitFor();
     } catch (IOException e) {
       log.debug("[OaLaunchServer] could not run pkill: {}", e.getMessage());
     } catch (InterruptedException e) {

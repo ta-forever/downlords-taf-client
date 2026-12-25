@@ -5,6 +5,7 @@ import com.faforever.client.notification.Action;
 import com.faforever.client.notification.NotificationService;
 import com.faforever.client.notification.PersistentNotification;
 import com.faforever.client.notification.Severity;
+import com.faforever.client.os.OsUtils;
 import com.faforever.client.preferences.EngineUpdates;
 import com.faforever.client.preferences.PreferencesService;
 import com.faforever.client.preferences.TotalAnnihilationPrefs;
@@ -671,7 +672,8 @@ public class OaInstallationService {
       return;
     }
     try {
-      new ProcessBuilder("xattr", "-dr", "com.apple.quarantine", dir.toString()).start().waitFor(10, TimeUnit.SECONDS);
+      OsUtils.startDiscardingOutput(new ProcessBuilder("xattr", "-dr", "com.apple.quarantine", dir.toString()))
+          .waitFor(10, TimeUnit.SECONDS);
     } catch (IOException e) {
       log.warn("Could not clear the quarantine flag on {}", dir, e);
     } catch (InterruptedException e) {
