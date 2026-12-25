@@ -20,6 +20,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.api.ResetCommand.ResetType;
 import org.eclipse.jgit.api.errors.GitAPIException;
+import org.eclipse.jgit.lfs.BuiltinLFS;
 import org.eclipse.jgit.lib.Constants;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.context.annotation.Lazy;
@@ -61,6 +62,10 @@ public class GitLfsFeaturedModUpdater implements FeaturedModUpdater {
     TotalAnnihilationPrefs taPrefs = preferencesService.getTotalAnnihilation(featuredMod.getTechnicalName());
     Path deployPath = taPrefs.getInstalledPath();
     String repoUrl = featuredMod.getGitUrl();
+
+    // Before any git operation: without it JGit runs an external git-lfs, which most players don't have,
+    // and the reset of locally changed files fails and leaves e.g. a damaged TotalA.exe in place.
+    BuiltinLFS.register();
 
     Git _git = null;
     boolean _hasUncommittedChanges = false;

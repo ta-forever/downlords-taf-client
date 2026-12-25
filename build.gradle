@@ -208,6 +208,8 @@ compileTestJava {
   include '**/replay/CanonicalReplayNameTest.java'
   // OA 'version not allowed' refusal text worded by Engine updates setting (#16)
   include '**/remote/OaVersionRefusalTextTest.java'
+  // A damaged mod file must be restorable on a PC without git-lfs, from the first update of the session.
+  include '**/patch/GitLfsFeaturedModUpdaterTest.java'
   // An unknown replay units hash refreshes the day-long featured mod cache once before giving up.
   include '**/remote/FafServiceFeaturedModRefreshTest.java'
   include '**/replay/ReplayArchiveWriterTest.java'
