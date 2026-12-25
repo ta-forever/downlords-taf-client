@@ -60,6 +60,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.boot.web.client.RestTemplateBuilder;
+import org.springframework.cache.annotation.CachePut;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.ResponseEntity;
@@ -241,6 +242,17 @@ public class FafApiAccessorImpl implements FafApiAccessor, InitializingBean {
   @Override
   @Cacheable(value = CacheNames.FEATURED_MODS, sync = true)
   public List<com.faforever.client.api.dto.FeaturedMod> getFeaturedMods() {
+    return fetchFeaturedMods();
+  }
+
+  // CachePut rather than evict-then-get: if the request fails, the cached list stays usable.
+  @Override
+  @CachePut(CacheNames.FEATURED_MODS)
+  public List<com.faforever.client.api.dto.FeaturedMod> refreshFeaturedMods() {
+    return fetchFeaturedMods();
+  }
+
+  private List<com.faforever.client.api.dto.FeaturedMod> fetchFeaturedMods() {
     return getMany("/data/featuredMod", 1000, java.util.Map.of(
         INCLUDE, "versions"));
   }

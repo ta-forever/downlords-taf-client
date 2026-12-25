@@ -144,6 +144,11 @@ public class MockFafApiAccessor implements FafApiAccessor {
   }
 
   @Override
+  public List<com.faforever.client.api.dto.FeaturedMod> refreshFeaturedMods() {
+    return getFeaturedMods();
+  }
+
+  @Override
   public List<com.faforever.client.api.dto.MapPool> getMapPools() {
     return Collections.emptyList();
   }

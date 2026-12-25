@@ -206,6 +206,8 @@ compileTestJava {
   include '**/replay/CanonicalReplayNameTest.java'
   // OA 'version not allowed' refusal text worded by Engine updates setting (#16)
   include '**/remote/OaVersionRefusalTextTest.java'
+  // An unknown replay units hash refreshes the day-long featured mod cache once before giving up.
+  include '**/remote/FafServiceFeaturedModRefreshTest.java'
   include '**/replay/ReplayArchiveWriterTest.java'
   include '**/replay/ReplayDownloadControlsTest.java'
   // Replay download: 403 from the public bucket (not archived yet) must read as "not available" like 404 (#37).

@@ -68,6 +68,8 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -87,11 +89,19 @@ import static java.util.stream.Collectors.toList;
 @Slf4j
 public class FafService {
 
+  /**
+   * Least time between two refreshes of the featured mod list for unknown replay hashes. Vault cards
+   * look hashes up too, and replays of unreleased or mixed builds never match any version.
+   */
+  private static final Duration FEATURED_MODS_REFRESH_INTERVAL = Duration.ofMinutes(5);
+
   private final PreferencesService preferencesService;
   private final FafServerAccessor fafServerAccessor;
   private final FafApiAccessor fafApiAccessor;
   private final EventBus eventBus;
   private final I18n i18n;
+
+  private Instant lastFeaturedModsRefresh = Instant.EPOCH;
 
   public <T extends ServerMessage> void addOnMessageListener(Class<T> type, Consumer<T> listener) {
     fafServerAccessor.addOnMessageListener(type, listener);
@@ -308,8 +318,37 @@ public class FafService {
     return CompletableFuture.completedFuture(mods);
   }
 
+  /**
+   * Finds the featured mod whose version has the given units hash. The featured mod list is cached for a
+   * day, so a hash it doesn't know may belong to a version released since: refresh the list and look again.
+   */
   @Async
   public CompletableFuture<FeaturedMod> findFeaturedModByTaDemoModHash(String taDemoModHash) {
+    return findCachedFeaturedModByTaDemoModHash(taDemoModHash)
+        .thenCompose(featuredMod -> {
+          if (featuredMod != null || taDemoModHash == null || taDemoModHash.isBlank()) {
+            return CompletableFuture.completedFuture(featuredMod);
+          }
+          refreshFeaturedModsIfDue();
+          return findCachedFeaturedModByTaDemoModHash(taDemoModHash);
+        });
+  }
+
+  /** Synchronized so that concurrent lookups wait for the one refresh and then see its result. */
+  private synchronized void refreshFeaturedModsIfDue() {
+    Instant now = Instant.now();
+    if (now.isBefore(lastFeaturedModsRefresh.plus(FEATURED_MODS_REFRESH_INTERVAL))) {
+      return;
+    }
+    lastFeaturedModsRefresh = now;
+    try {
+      fafApiAccessor.refreshFeaturedMods();
+    } catch (Exception e) {
+      log.warn("Could not refresh the featured mods", e);
+    }
+  }
+
+  private CompletableFuture<FeaturedMod> findCachedFeaturedModByTaDemoModHash(String taDemoModHash) {
     return getFeaturedMods().thenApply(featuredMods -> {
       for (FeaturedMod featuredMod : featuredMods) {
         for (FeaturedModVersion featuredModVersion : featuredMod.getVersions()) {

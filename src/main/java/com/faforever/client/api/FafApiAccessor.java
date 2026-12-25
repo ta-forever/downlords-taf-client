@@ -68,6 +68,9 @@ public interface FafApiAccessor {
 
   List<com.faforever.client.api.dto.FeaturedMod> getFeaturedMods();
 
+  /** Fetches the featured mods from the API and replaces the cached {@link #getFeaturedMods()} list. */
+  List<com.faforever.client.api.dto.FeaturedMod> refreshFeaturedMods();
+
   List<com.faforever.client.api.dto.MapPool> getMapPools();
 
   List<Leaderboard> getLeaderboards();
