@@ -22,8 +22,11 @@ public class WindowPrefs {
   private final ObjectProperty<Path> backgroundImagePath;
 
   public WindowPrefs() {
-    this.width = new SimpleIntegerProperty(800);
-    this.height = new SimpleIntegerProperty(600);
+    // The macOS title bar takes some of the height: 600 would cut the bottom of the login screen.
+    // Below 1400, the main menu overlaps itself in some languages.
+    boolean isMac = com.sun.jna.Platform.isMac();
+    this.width = new SimpleIntegerProperty(isMac ? 1400 : 800);
+    this.height = new SimpleIntegerProperty(isMac ? 820 : 600);
     x = new SimpleDoubleProperty(-1d);
     y = new SimpleDoubleProperty(-1d);
     maximized = new SimpleBooleanProperty();

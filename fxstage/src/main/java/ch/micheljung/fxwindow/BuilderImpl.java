@@ -184,6 +184,8 @@ class BuilderImpl implements StageCreator {
           WindowsCustomStage.configure(controller, features);
         });
       }
+    } else if (Platform.isMac()) {
+      MacStage.configure(stage, controller);
     } else {
       stage.getScene().setFill(Color.TRANSPARENT);
       stage.initStyle(StageStyle.TRANSPARENT);
@@ -192,7 +194,7 @@ class BuilderImpl implements StageCreator {
 
     if (applyStyleSheet) {
       stage.getScene().getStylesheets().add(FxStage.BASE_CSS.toExternalForm());
-      if (!useWindowsNative) {
+      if (!useWindowsNative && !Platform.isMac()) {
         stage.getScene().getStylesheets().add(FxStage.UNDECORATED_CSS.toExternalForm());
       }
     }
@@ -226,7 +228,7 @@ class BuilderImpl implements StageCreator {
     if (windowFxml != null) {
       return windowFxml;
     }
-    if (useWindows()) {
+    if (useWindows() || Platform.isMac()) {
       return getClass().getResource("/fxml/windows.fxml");
     }
     return getClass().getResource("/fxml/undecorated.fxml");

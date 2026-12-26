@@ -56,12 +56,12 @@ public class WebViewConfigurer {
 //    Accessor.getPageFor(engine).setBackgroundColor(0);
     webView.setContextMenuEnabled(false);
     webView.setOnScroll(event -> {
-      if (event.isControlDown()) {
+      if (event.isShortcutDown()) {
         webView.setZoom(webView.getZoom() + ZOOM_STEP * Math.signum(event.getDeltaY()));
       }
     });
     webView.setOnKeyPressed(event -> {
-      if (event.isControlDown() && (event.getCode() == KeyCode.DIGIT0 || event.getCode() == KeyCode.NUMPAD0)) {
+      if (event.isShortcutDown() && (event.getCode() == KeyCode.DIGIT0 || event.getCode() == KeyCode.NUMPAD0)) {
         webView.setZoom(1);
       }
     });
