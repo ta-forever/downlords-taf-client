@@ -121,7 +121,7 @@ if (javafxPlatform == "unspecified") {
       project.ext.javafxPlatform = "linux"
       break
     case OperatingSystem.MAC_OS:
-      project.ext.javafxPlatform = "mac"
+      project.ext.javafxPlatform = System.getProperty("os.arch") == "aarch64" ? "mac-aarch64" : "mac"
       break
     case OperatingSystem.WINDOWS:
       project.ext.javafxPlatform = "win"
@@ -397,6 +397,7 @@ task buildInstall4jMediaFiles(type: Install4jTask) {
       buildIds = [331]
       break
     case "mac":
+    case "mac-aarch64":
       //mediaTypes = ['macos', 'macosFolder', 'macosArchive', 'macosFolderArchive']
       buildIds = []
       break
@@ -446,6 +447,11 @@ if (javafxPlatform.contains("linux")) {
   uidPlatform = "win64"
   gpgnetPlatforms = ["win-x86"]
   tafPlatform = "win-x86"
+} else if (javafxPlatform.contains("mac")) {
+  // No macOS release of faf-uid, gpgnet4ta or taftoolbox exists yet. The client builds without them;
+  // binaries built from source go in build/resources/native.
+  uidPlatform = null
+  tafPlatform = null
 } else {
   throw new GradleException("Unsupported platform: $javafxPlatform")
 }
@@ -493,7 +499,7 @@ gpgnetPlatforms.each { platform ->
 
 task downloadTafToolbox(type: Download) {
   group "native dependencies"
-  def ext = tafPlatform.contains("win") ? "zip" : "tar.gz"
+  def ext = tafPlatform?.contains("win") ? "zip" : "tar.gz"
   src "https://github.com/ta-forever/taftoolbox/releases/download/${taftoolbox_version}/taftoolbox-${tafPlatform}.${ext}"
   dest file("${buildDir}/resources/taftoolbox-${tafPlatform}.${ext}")
   onlyIfNewer true
@@ -501,8 +507,8 @@ task downloadTafToolbox(type: Download) {
 
 task extractTafToolbox(type: Copy, dependsOn: [downloadTafToolbox]) {
   group "native dependencies"
-  def archive = file("${buildDir}/resources/taftoolbox-${tafPlatform}.${tafPlatform.contains('win') ? 'zip' : 'tar.gz'}")
-  from tafPlatform.contains('win') ? zipTree(archive) : tarTree(resources.gzip(archive))
+  def archive = file("${buildDir}/resources/taftoolbox-${tafPlatform}.${tafPlatform?.contains('win') ? 'zip' : 'tar.gz'}")
+  from tafPlatform?.contains('win') ? zipTree(archive) : tarTree(resources.gzip(archive))
   into file("${buildDir}/resources/native")
 }
 
@@ -515,7 +521,13 @@ def gpgnetTasks = gpgnetPlatforms.collectMany { platform ->
 
 tasks.register("downloadNativeDependencies") {
   group = "native dependencies"
-  dependsOn downloadFafUid, extractFafUid, downloadTafToolbox, extractTafToolbox, downloadIceAdapter
+  dependsOn downloadIceAdapter
+  if (uidPlatform != null) {
+    dependsOn downloadFafUid, extractFafUid
+  }
+  if (tafPlatform != null) {
+    dependsOn downloadTafToolbox, extractTafToolbox
+  }
   dependsOn gpgnetTasks
 }
 
@@ -599,7 +611,8 @@ dependencies {
   implementation("io.github.micheljung:jfx-waitomo-theme:0.3.0")
   implementation("org.kitteh.irc:client-lib:8.0.0")
 
-  def javafxVersion = "19"
+  // JavaFX 19 stalls for 5 s at start on current macOS ("Timeout while waiting for app reactivation"); 21 does not
+  def javafxVersion = javafxPlatform.contains("mac") ? "21.0.13.1" : "19"
   implementation("org.openjfx:javafx-base:${javafxVersion}:${javafxPlatform}")
   implementation("org.openjfx:javafx-controls:${javafxVersion}:${javafxPlatform}")
   implementation("org.openjfx:javafx-graphics:${javafxVersion}:${javafxPlatform}")
