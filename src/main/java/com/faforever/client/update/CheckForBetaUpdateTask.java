@@ -67,11 +67,11 @@ public class CheckForBetaUpdateTask extends CompletableTask<UpdateInfo> {
     }
 
     GitHubAssets asset;
-    if (org.bridj.Platform.isWindows()) {
+    if (com.sun.jna.Platform.isWindows()) {
       asset = getAssetOfFileWithEnding(latestRelease, ".exe");
-    } else if (org.bridj.Platform.isLinux()) {
+    } else if (com.sun.jna.Platform.isLinux()) {
       asset = getAssetOfFileWithEnding(latestRelease, ".tar.gz");
-    } else if (org.bridj.Platform.isMacOSX()) {
+    } else if (com.sun.jna.Platform.isMac()) {
       asset = getAssetOfFileWithEnding(latestRelease, ".tar.gz");
     } else {
       log.warn("Could not determine operating system");

@@ -25,7 +25,7 @@ public class DemoFile {
     Path exePath = nativeDir.resolve("bin").resolve("replayer.exe");
 
     List<String> command = new ArrayList<>();
-    if (org.bridj.Platform.isLinux()) {
+    if (com.sun.jna.Platform.isLinux()) {
       command.add("wine");
     }
 

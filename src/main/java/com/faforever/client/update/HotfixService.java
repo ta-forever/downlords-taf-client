@@ -389,9 +389,9 @@ public class HotfixService {
     Map<String, HotfixPlatform> platforms = h.getPlatforms();
     if (platforms == null || platforms.isEmpty()) return null;
     String key;
-    if (org.bridj.Platform.isWindows()) key = "windows";
-    else if (org.bridj.Platform.isLinux()) key = "linux";
-    else if (org.bridj.Platform.isMacOSX()) key = "mac";
+    if (com.sun.jna.Platform.isWindows()) key = "windows";
+    else if (com.sun.jna.Platform.isLinux()) key = "linux";
+    else if (com.sun.jna.Platform.isMac()) key = "mac";
     else return null;
     return platforms.get(key);
   }
@@ -516,7 +516,7 @@ public class HotfixService {
         // ZIP doesn't carry POSIX mode bits in a portable way (the Unix-ext does, but the
         // gpgnet4ta release zip doesn't use it). Mark Linux-host targets executable
         // unconditionally — same workaround the gradle build uses for faf-uid.
-        if (!org.bridj.Platform.isWindows()) {
+        if (!com.sun.jna.Platform.isWindows()) {
           resolved.toFile().setExecutable(true, false);
         }
       }

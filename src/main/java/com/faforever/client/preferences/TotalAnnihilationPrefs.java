@@ -28,7 +28,7 @@ public class TotalAnnihilationPrefs {
   public static final Path CAVEDOG_TA_PATH;
 
   static {
-    if (org.bridj.Platform.isWindows()) {
+    if (com.sun.jna.Platform.isWindows()) {
       CAVEDOG_TA_PATH = Paths.get("C:", "CAVEDOG", "TOTALA");
     } else {
       String userHome = System.getProperty("user.home");

@@ -144,8 +144,8 @@ public class FeaturedModInstallController implements Controller<Node> {
     oaExecutableTextField.disableProperty().bind(oaExistingRadioButton.selectedProperty().not());
     oaExecutableButton.disableProperty().bind(oaExistingRadioButton.selectedProperty().not());
     oaModeToggleGroup.selectedToggleProperty().addListener((obs, oldValue, newValue) -> updateOaUpdatesLabel());
-    oaNoWineLabel.setVisible(org.bridj.Platform.isLinux());
-    oaNoWineLabel.setManaged(org.bridj.Platform.isLinux());
+    oaNoWineLabel.setVisible(com.sun.jna.Platform.isLinux());
+    oaNoWineLabel.setManaged(com.sun.jna.Platform.isLinux());
     oaExecutableTextField.textProperty().addListener((obs, oldValue, newValue) -> updateOaStatus());
     oaExistingRadioButton.selectedProperty().addListener((obs, oldValue, newValue) -> updateOaStatus());
 

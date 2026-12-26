@@ -99,7 +99,7 @@ public class MapTool {
   static private List<String[]> run(Path gamePath, String hpiSpecs, String mapName, boolean doCrc, Path previewCacheDirectory, String previewToolName, int maxPositions, Path featuresCacheDirectory) throws IOException {
     String nativeDir = System.getProperty("nativeDir", "lib");
     Path exe = Paths.get(nativeDir).resolve("bin").resolve(
-        org.bridj.Platform.isLinux() ? "maptool" : "maptool.exe"
+        com.sun.jna.Platform.isWindows() ? "maptool.exe" : "maptool"
     );
     Path workingDirectory = exe.getParent();
 

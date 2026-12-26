@@ -131,7 +131,7 @@ public class TotalAnnihilationService {
     Path logFile = preferencesService.getNewLogFile("registerdplay", gameId);
 
     List<String> command = new ArrayList<>();
-    if (org.bridj.Platform.isLinux()) {
+    if (com.sun.jna.Platform.isLinux()) {
       command.add("wine");
     }
 
@@ -157,7 +157,7 @@ public class TotalAnnihilationService {
     Path logFile = preferencesService.getNewLogFile("talauncher", gameGUID);
 
     List<String> command = new ArrayList<>();
-    if (org.bridj.Platform.isLinux()) {
+    if (com.sun.jna.Platform.isLinux()) {
       command.add("wine");
     }
 
@@ -180,7 +180,7 @@ public class TotalAnnihilationService {
       Path logFile, int launchServerPort, boolean isRated, List<String> args, boolean openAnnihilation,
       @Nullable String oaNetworkVersion
   ) {
-    Path exePath = resolveNativeBinary(org.bridj.Platform.isLinux() ? "gpgnet4ta" : "gpgnet4ta.exe");
+    Path exePath = resolveNativeBinary(com.sun.jna.Platform.isWindows() ? "gpgnet4ta.exe" : "gpgnet4ta");
 
     List<String> command = new ArrayList<>();
     command.addAll(List.of(
@@ -255,7 +255,7 @@ public class TotalAnnihilationService {
 
   private List<String> getTotalACommand(Path totalA) {
     List<String> command = new ArrayList<>();
-    if (org.bridj.Platform.isLinux()) {
+    if (com.sun.jna.Platform.isLinux()) {
       command.add("wine");
     }
     command.add(totalA.toString());
@@ -267,7 +267,7 @@ public class TotalAnnihilationService {
     Path exePath = resolveNativeBinary("replayer.exe");
 
     List<String> command = new ArrayList<>();
-    if (org.bridj.Platform.isLinux()) {
+    if (com.sun.jna.Platform.isLinux()) {
       command.add("wine");
     }
 
@@ -618,13 +618,13 @@ public class TotalAnnihilationService {
    */
   private void freePort47624(boolean openAnnihilation) {
     try {
-      if (org.bridj.Platform.isLinux()) {
+      if (com.sun.jna.Platform.isLinux() || com.sun.jna.Platform.isMac()) {
         for (String executable : openAnnihilation ? List.of("gpgnet4ta") : List.of("dplaysvr.exe", "gpgnet4ta")) {
           ProcessBuilder processBuilder = new ProcessBuilder();
           processBuilder.command(List.of("killall", executable));
           OsUtils.startDiscardingOutput(processBuilder).waitFor();
         }
-      } else if (org.bridj.Platform.isWindows()) {
+      } else if (com.sun.jna.Platform.isWindows()) {
         for (String executable : List.of("gpgnet4ta.exe")) {
           ProcessBuilder processBuilder = new ProcessBuilder();
           processBuilder.command(List.of("taskkill", "/F", "/IM", executable));
