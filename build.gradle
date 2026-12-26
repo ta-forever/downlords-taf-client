@@ -254,6 +254,8 @@ compileTestJava {
   include '**/game/StagingUpdateRatingTypeTest.java'
   // Install dialog: the Open Annihilation engine section is shown only when the server offers it for the mod.
   include '**/mod/FeaturedModInstallControllerEngineTest.java'
+  // Mod installation on macOS, where the 7-Zip library has no Apple silicon build.
+  include '**/mod/InstallFeaturedModTaskMacTest.java'
   // Engine updates setting: saved TAF_MANAGED/EXISTING preferences migrate to TAF/OWN_INSTALL.
   include '**/preferences/EngineUpdatesMigrationTest.java'
   include '**/assetserver/**'
