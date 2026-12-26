@@ -51,6 +51,8 @@ public class PlatformService {
     if (isWindows) {
       Path finalPath = path;
       noCatch(() -> show(finalPath.toFile()));
+    } else if (Platform.isMac()) {
+      OsUtils.startDiscardingOutput(new ProcessBuilder("open", "-R", path.toAbsolutePath().toString()));
     } else if (Platform.isLinux()) {
       //Might not work on all linux distros but let's give it a try
       if (Files.isRegularFile(path)) {
