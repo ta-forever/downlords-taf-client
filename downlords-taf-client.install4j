@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <install4j version="10.0.6" transformSequenceNumber="10">
   <directoryPresets config="./README_INSTALL.TXT" />
-  <application name="TA Forever Client" applicationId="1364-9624-6962-8970" mediaDir="./build/install4j" lzmaCompression="true" pack200Compression="true" shortName="tafclient" publisher="TA Forever" publisherWeb="http://www.taforever.com" version="2024.03.30" allPathsRelative="true" autoSave="true" macVolumeId="e230e730a6fc064c" javaMinVersion="16" javaMaxVersion="21" allowBetaVM="true" jdkMode="jdk">
+  <application name="TA Forever Client" applicationId="1364-9624-6962-8970" mediaDir="./build/install4j" lzmaCompression="true" pack200Compression="true" shortName="tafclient" publisher="TA Forever" publisherWeb="http://www.taforever.com" version="2024.03.30" allPathsRelative="true" autoSave="true" macVolumeId="e230e730a6fc064c" javaMinVersion="21" allowBetaVM="true" jdkMode="jdk">
     <searchSequence>
       <registry />
       <directory location="jre" />
     </searchSequence>
-    <jreBundles jdkProviderId="AdoptOpenJDK" release="19/jdk-19.0.2+7" />
+    <jreBundles jdkProviderId="Liberica" release="25/25.0.5.1+5" />
   </application>
   <files>
     <roots>
@@ -61,6 +61,7 @@
 -XX:+UseG1GC
 -XX:+HeapDumpOnOutOfMemoryError
 -javaagent:lib/webview-patch.jar
+--enable-native-access=ALL-UNNAMED
 -DnativeDir=natives
 -Dprism.dirtyopts=false
 -Dprism.forceGPU=true
@@ -714,7 +715,7 @@ return console.askYesNo(message, true);
         <entry location="natives/bin/maptool" />
         <entry location="natives/faf-uid" />
       </exclude>
-      <jreBundle usePack200="false" directDownload="true" />
+      <jreBundle jdkProviderId="Liberica" release="21/21.0.13.1+5" usePack200="false" overrideJdkRelease="true" directDownload="true" />
     </windows>
     <unixArchive name="Unix Archive x64" id="331" installDir="downlords-taf-client-${compiler:sys.version}-x64" architecture="64">
       <exclude>

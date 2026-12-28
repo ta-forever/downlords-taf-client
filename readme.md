@@ -13,7 +13,7 @@
 The official client for [TA Forever (TAF)](https://www.taforever.com/), forked from [FA Forever (FAF)](https://www.faforever.com/) to support Total Annihilation.
 
 ## How to run
-1. Use [AdoptOpenJDK](https://adoptopenjdk.net/) 19 or Oracle JDK 19 (others might not work)
+1. Install [Temurin](https://adoptium.net/) JDK 21, which compiles and runs the client, and JDK 19 or 20 to run Gradle (`JAVA_HOME`)
 1. Clone the project with Git
     - using SSH: `git clone git@github.com:ta-forever/downlords-faf-client.git`
     - using HTTPS: `https://github.com/ta-forever/downlords-taf-client.git`

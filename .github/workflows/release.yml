@@ -22,11 +22,14 @@ jobs:
     steps:
       - uses: actions/checkout@v3
 
-      - name: Set up JDK 20
+      # The last one listed runs Gradle, which compiles with the JDK 21 (see the toolchain in build.gradle)
+      - name: Set up JDK 21 and 20
         uses: actions/setup-java@v3
         with:
           distribution: "temurin"
-          java-version: 20.0.2+9
+          java-version: |
+            21
+            20.0.2+9
           cache: 'gradle'
 
       - name: Grant execute permission for gradlew
@@ -57,6 +60,23 @@ jobs:
           --info \
           --stacktrace \
           buildInstall4jMediaFiles
+
+      - name: Build Windows x86 Files
+        run: |
+          ./gradlew -Pversion="${{ steps.set_version.outputs.tag }}" \
+          -PjavafxPlatform=win-x86 \
+          -Pinstall4jHomeDir=$HOME/$INSTALL4J_DIR \
+          -Pinstall4jLicense=${{ secrets.INSTALL4J_LICENSE }} \
+          --info \
+          --stacktrace \
+          buildInstall4jMediaFiles
+
+      # Must not be published as an .exe: clients on the pre-release channel update to the first .exe of the release
+      - name: Zip Windows x86 Installer
+        run: |
+          for f in build/install4j/tafclient_windows-x32_*.exe; do
+            zip -j -m "${f%.exe}.zip" "$f"
+          done
 
       - name: Build Linux Files
         run: |
