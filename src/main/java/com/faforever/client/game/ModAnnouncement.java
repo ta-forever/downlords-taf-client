@@ -16,6 +16,8 @@ import java.util.function.Function;
 public class ModAnnouncement extends Game {
 
   @Getter
+  private final ClientConfiguration.Announcement configuration;
+  @Getter
   private final String text;
   /** Whether the user is offered to update the mod. */
   @Getter
@@ -23,6 +25,7 @@ public class ModAnnouncement extends Game {
 
   /** @param id must be negative, so that it can't be mistaken for a real game */
   ModAnnouncement(int id, ClientConfiguration.Announcement configuration) {
+    this.configuration = configuration;
     setId(id);
     setFeaturedMod(StringUtils.defaultIfBlank(configuration.getModTechnical(), ""));
     setTitle(configuration.getTitle());

@@ -44,6 +44,7 @@ public class ModAnnouncementController implements Controller<Node> {
   /** Only in the detail pane: the whole text, from which any part, eg a URL, can be selected and copied. */
   public TextArea textArea;
   public Button updateButton;
+  public Button dismissButton;
 
   private ModAnnouncement announcement;
   private Consumer<Game> onSelectedListener;
@@ -130,6 +131,10 @@ public class ModAnnouncementController implements Controller<Node> {
     if (onSelectedListener != null) {
       onSelectedListener.accept(announcement);
     }
+  }
+
+  public void onDismissButtonClicked() {
+    modAnnouncementService.dismiss(announcement);
   }
 
   public void onUpdateButtonClicked() {

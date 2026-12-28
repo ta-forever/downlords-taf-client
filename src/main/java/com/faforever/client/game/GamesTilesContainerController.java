@@ -134,7 +134,7 @@ public class GamesTilesContainerController implements Controller<Node> {
     sortingTypeChoiceBox.getSelectionModel().select(preferencesService.getPreferences().getGameTileSortingOrder());
   }
 
-  private void selectFirstGame() {
+  void selectFirstGame() {
     if (onSelectedListener != null) {
       tiledFlowPane.getChildren().stream()
           .map(card -> (Game) card.getUserData())
@@ -182,7 +182,6 @@ public class GamesTilesContainerController implements Controller<Node> {
     Tooltip.install(root, tooltip);
   }
 
-  /** Announcements stay for the whole session, so there is no counterpart that removes the card. */
   private void addAnnouncementCard(ModAnnouncement announcement) {
     ModAnnouncementController controller = uiService.loadFxml("theme/play/mod_announcement_card.fxml");
     controller.setAnnouncement(announcement);
@@ -192,6 +191,10 @@ public class GamesTilesContainerController implements Controller<Node> {
   }
 
   private void removeGameCard(Game game) {
+    if (game instanceof ModAnnouncement) {
+      tiledFlowPane.getChildren().removeIf(card -> card.getUserData() == game);
+      return;
+    }
     GameTileController gameTileController = uidToGameCard.remove(game.getId());
     gameTileController.sever();
     Node card = gameTileController.getRoot();

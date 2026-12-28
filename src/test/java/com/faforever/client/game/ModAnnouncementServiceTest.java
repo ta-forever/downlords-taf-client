@@ -88,6 +88,20 @@ public class ModAnnouncementServiceTest extends AbstractPlainJavaFxTest {
     assertTrue(instance.getAnnouncements().isEmpty());
   }
 
+  @Test
+  public void dismissedAnnouncementStaysAwayUntilItsWordingChanges() {
+    configure("{'announcements': [{'title': 'one'}, {'title': 'two'}]}");
+    List<ModAnnouncement> listed = instance.getAnnouncements();
+    ModAnnouncement two = listed.get(1);
+    runOnFxThreadAndWait(() -> instance.dismiss(listed.get(0)));
+    assertEquals("views see it go", List.of(two), listed);
+    assertEquals("and it isn't read again", List.of(two), instance.getAnnouncements());
+    assertEquals("two", listed.get(0).getTitle());
+
+    configure("{'announcements': [{'title': 'one, updated'}, {'title': 'two'}]}");
+    assertEquals(2, instance.getAnnouncements().size());
+  }
+
   private boolean updateOffered(String entry) {
     configure("{'announcements': [" + entry + "]}");
     return instance.getAnnouncements().get(0).isUpdateOffered();

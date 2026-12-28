@@ -30,7 +30,7 @@ public class PrependedListTest {
   public void changesOfTheSourceReachListsOnTop() {
     ObservableList<StringProperty> source = FXCollections.observableArrayList(item -> new Observable[]{item});
     FilteredList<StringProperty> filtered = new FilteredList<>(source, item -> !item.get().equals("-"));
-    PrependedList<StringProperty> list = new PrependedList<>(List.of(item("1"), item("2")), filtered);
+    PrependedList<StringProperty> list = new PrependedList<>(FXCollections.observableArrayList(item("1"), item("2")), filtered);
     SortedList<StringProperty> sorted = new SortedList<>(list, Comparator.comparing(StringProperty::get));
 
     source.addAll(item("c"), item("a"), item("b"));
@@ -53,5 +53,26 @@ public class PrependedListTest {
     filtered.setPredicate(item -> false);
     assertEquals("12", text(list));
     assertEquals("12", text(sorted));
+  }
+
+  @Test
+  public void changesOfTheHeadReachListsOnTop() {
+    ObservableList<StringProperty> head = FXCollections.observableArrayList(item("1"), item("2"), item("3"));
+    ObservableList<StringProperty> source = FXCollections.observableArrayList(item("b"), item("a"));
+    PrependedList<StringProperty> list = new PrependedList<>(head, source);
+    SortedList<StringProperty> sorted = new SortedList<>(list, Comparator.comparing(StringProperty::get));
+
+    head.remove(1);
+    assertEquals("13ba", text(list));
+    assertEquals("13ab", text(sorted));
+
+    source.add(item("c"));
+    assertEquals("13bac", text(list));
+    assertEquals("13abc", text(sorted));
+
+    head.clear();
+    source.remove(0);
+    assertEquals("ac", text(list));
+    assertEquals("ac", text(sorted));
   }
 }

@@ -70,6 +70,7 @@ public class ModAnnouncementViewTest extends AbstractPlainJavaFxTest {
   private final List<Game> selected = new ArrayList<>();
   private ModAnnouncement announcement;
   private ObservableList<Game> games;
+  private ObservableList<ModAnnouncement> announcements;
   private PrependedList<Game> listed;
 
   @Before
@@ -80,7 +81,8 @@ public class ModAnnouncementViewTest extends AbstractPlainJavaFxTest {
     configuration.setText("First line of news.\nSecond line, long enough that it has to wrap in the narrow detail pane.\nSee https://www.taforever.com/news for more");
     announcement = new ModAnnouncement(-1, configuration);
     games = FXCollections.observableArrayList(game(1, "Zebra"), game(2, "Apple"));
-    listed = new PrependedList<>(List.of(announcement), games);
+    announcements = FXCollections.observableArrayList(announcement);
+    listed = new PrependedList<>(announcements, games);
 
     FeaturedMod featuredMod = new FeaturedMod();
     featuredMod.setTechnicalName("taesc");
@@ -197,6 +199,14 @@ public class ModAnnouncementViewTest extends AbstractPlainJavaFxTest {
       Event.fireEvent(row, press(2));
     });
     verifyNoInteractions(joinGameHelper);
+
+    selected.clear();
+    runOnFxThreadAndWait(() -> table.gamesTable.getSelectionModel().select(announcement));
+    runOnFxThreadAndWait(announcements::clear);
+    assertEquals("Zebra|Moose|Apple", titles(table.gamesTable.getItems()));
+    runOnFxThreadAndWait(table::selectFirstRealGame);
+    assertEquals(List.of(games.get(0)), selected);
+    assertEquals(games.get(0), table.gamesTable.getSelectionModel().getSelectedItem());
   }
 
   private static Region tableRow(GamesTableController table, Game game) {
@@ -262,6 +272,9 @@ public class ModAnnouncementViewTest extends AbstractPlainJavaFxTest {
     selected.clear();
     runOnFxThreadAndWait(card::onMousePressed);
     assertEquals(List.of(announcement), selected);
+
+    runOnFxThreadAndWait(announcements::clear);
+    assertEquals("Zebra", tileTitles(tiles));
   }
 
   private static String tileTitles(GamesTilesContainerController tiles) {
@@ -281,6 +294,7 @@ public class ModAnnouncementViewTest extends AbstractPlainJavaFxTest {
     runOnFxThreadAndWait(() -> detail.setAnnouncement(announcement));
     assertTrue(detail.updateButton.isVisible() && detail.modLabel.isVisible());
     runOnFxThreadAndWait(() -> detail.setAnnouncement(tournament));
+    assertTrue(detail.dismissButton.isVisible());
     assertTrue(!detail.updateButton.isVisible() && !detail.updateButton.isManaged() && !detail.modLabel.isVisible());
     assertEquals("", detail.textArea.getText());
     runOnFxThreadAndWait(() -> detail.setAnnouncement(announcement));
@@ -333,6 +347,8 @@ public class ModAnnouncementViewTest extends AbstractPlainJavaFxTest {
       detail.updateButton.fire();
     });
     verify(modAnnouncementService).requestUpdate(announcement);
+    runOnFxThreadAndWait(() -> card.dismissButton.fire());
+    verify(modAnnouncementService).dismiss(announcement);
 
     runOnFxThreadAndWait(() -> updating.set(true));
     assertTrue(card.updateButton.isDisabled() && detail.updateButton.isDisabled());

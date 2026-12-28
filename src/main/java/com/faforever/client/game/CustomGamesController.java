@@ -179,6 +179,21 @@ public class CustomGamesController extends AbstractViewController<Node> {
     }
   }
 
+  /** Selects the game the user is in or waiting for, otherwise the first one in the visible view, if there is any. */
+  public void selectDefaultGame() {
+    Game currentGame = gameService.getCurrentGame();
+    Game autoJoinGame = gameService.getAutoJoinRequestedGameProperty().get();
+    if (currentGame != null || autoJoinGame != null) {
+      onSelectedListener.accept(currentGame != null ? currentGame : autoJoinGame);
+    }
+    else if (gamesTableController != null && gameViewContainer.getChildren().contains(gamesTableController.getRoot())) {
+      gamesTableController.selectFirstRealGame();
+    }
+    else if (gamesTilesContainerController != null) {
+      gamesTilesContainerController.selectFirstGame();
+    }
+  }
+
   @Override
   protected void onDisplay(NavigateEvent navigateEvent) {
     if (!eventBusRegistered) {

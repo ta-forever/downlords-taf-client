@@ -14,6 +14,7 @@
         <TextArea fx:id="textArea" editable="false" minHeight="-Infinity" minWidth="0.0" prefColumnCount="1" styleClass="selectable-text" wrapText="true"/>
         <FlowPane alignment="CENTER" hgap="5.0" vgap="5.0">
             <children>
+                <Button fx:id="dismissButton" mnemonicParsing="false" onAction="#onDismissButtonClicked" text="%dismiss"/>
                 <Button fx:id="updateButton" mnemonicParsing="false" onAction="#onUpdateButtonClicked" styleClass="join-game-button" text="%modAnnouncement.update"/>
             </children>
         </FlowPane>

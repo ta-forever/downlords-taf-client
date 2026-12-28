@@ -15,6 +15,7 @@
         <Label fx:id="textLabel" alignment="TOP_LEFT" maxHeight="90.0" maxWidth="1.7976931348623157E308" minWidth="0.0" text="&lt;Text&gt;" wrapText="true" VBox.vgrow="ALWAYS"/>
         <HBox alignment="CENTER_RIGHT" spacing="5.0">
             <children>
+                <Button fx:id="dismissButton" mnemonicParsing="false" onAction="#onDismissButtonClicked" text="%dismiss"/>
                 <Button fx:id="updateButton" mnemonicParsing="false" onAction="#onUpdateButtonClicked" styleClass="join-game-button" text="%modAnnouncement.update"/>
             </children>
         </HBox>

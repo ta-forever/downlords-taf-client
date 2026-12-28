@@ -334,6 +334,18 @@ public class GamesTableController implements Controller<Node> {
     }
   }
 
+  /** Selects the topmost game that isn't an announcement, as if the user had clicked it. */
+  void selectFirstRealGame() {
+    gamesTable.getItems().stream()
+        .filter(game -> !(game instanceof ModAnnouncement))
+        .findFirst()
+        .ifPresent(game -> {
+          gamesTable.getSelectionModel().clearSelection();
+          gamesTable.getSelectionModel().select(game);
+          onSelectedListener.accept(game);
+        });
+  }
+
   private void selectCurrentGame() {
     TableView.TableViewSelectionModel<Game> selectionModel = gamesTable.getSelectionModel();
     Game currentGame = gameService.getCurrentGame();

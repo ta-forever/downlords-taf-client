@@ -13,6 +13,7 @@ import com.faforever.client.game.GameDetailController;
 import com.faforever.client.game.GameService;
 import com.faforever.client.game.ModAnnouncement;
 import com.faforever.client.game.ModAnnouncementController;
+import com.faforever.client.game.ModAnnouncementService;
 import com.faforever.client.i18n.I18n;
 import com.faforever.client.main.event.NavigateEvent;
 import com.faforever.client.preferences.PreferencesService;
@@ -20,6 +21,9 @@ import com.faforever.client.theme.UiService;
 import com.google.common.eventbus.EventBus;
 import org.springframework.beans.factory.DisposableBean;
 import com.google.common.eventbus.Subscribe;
+import javafx.application.Platform;
+import javafx.collections.ListChangeListener;
+import javafx.collections.WeakListChangeListener;
 import javafx.scene.Node;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.SplitPane;
@@ -44,6 +48,7 @@ public class PlayController extends AbstractViewController<Node> implements Disp
   private final PreferencesService preferencesService;
   private final ChatService chatService;
   private final I18n i18n;
+  private final ModAnnouncementService modAnnouncementService;
 
   public StackPane playRoot;
   public Node customGames;
@@ -64,16 +69,22 @@ public class PlayController extends AbstractViewController<Node> implements Disp
   private MatchmakingChatController gameChatController;
   private GameDetailController gameDetailController;
   private ModAnnouncementController modAnnouncementController;
+  /** The announcement in the detail pane, null if a game or nothing is there. */
+  private ModAnnouncement focusedAnnouncement;
+  /** Has to be kept here, because the list only refers to it weakly. */
+  private final ListChangeListener<ModAnnouncement> announcementsListener = change -> onAnnouncementsChanged();
   private GamePopoutController gamePopoutController;
 
   public PlayController(GameService gameService, UiService uiService, EventBus eventBus,
-                        PreferencesService preferencesService, ChatService chatService, I18n i18n) {
+                        PreferencesService preferencesService, ChatService chatService, I18n i18n,
+                        ModAnnouncementService modAnnouncementService) {
     this.gameService = gameService;
     this.uiService = uiService;
     this.eventBus = eventBus;
     this.preferencesService = preferencesService;
     this.chatService = chatService;
     this.i18n = i18n;
+    this.modAnnouncementService = modAnnouncementService;
 
     eventBus.register(this);
   }
@@ -112,6 +123,7 @@ public class PlayController extends AbstractViewController<Node> implements Disp
     customGamesController = CustomGamesController.getController(customGames);
     customGamesController.setOnSelectedListener(game -> setFocusedGame(game));
     customGamesController.setCreateGameDialogRoot(playRoot);
+    modAnnouncementService.getAnnouncements().addListener(new WeakListChangeListener<>(announcementsListener));
 
     mainChatController = ChatController.getController(mainChat);
     mainChatController.setUserListContainer(userListContainer);
@@ -178,7 +190,19 @@ public class PlayController extends AbstractViewController<Node> implements Disp
     }
   }
 
+  /** Puts a game into the detail pane if the announcement there has been dismissed. */
+  private void onAnnouncementsChanged() {
+    // later, when the table and the tiles have dealt with the change
+    Platform.runLater(() -> {
+      if (focusedAnnouncement != null && !modAnnouncementService.getAnnouncements().contains(focusedAnnouncement)) {
+        setFocusedGame(null);
+        customGamesController.selectDefaultGame();
+      }
+    });
+  }
+
   private void setFocusedGame(Game game) {
+    focusedAnnouncement = game instanceof ModAnnouncement focused ? focused : null;
     gameDetailContainer.setVisible(game != null);
     if (game instanceof ModAnnouncement announcement) {
       if (modAnnouncementController == null) {

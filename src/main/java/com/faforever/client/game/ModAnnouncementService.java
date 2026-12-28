@@ -15,6 +15,8 @@ import com.faforever.client.update.ClientConfiguration;
 import com.google.common.eventbus.EventBus;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -22,7 +24,9 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
 /** Announcements, mostly about featured mods, that dfc-config.json asks us to list among the custom games. */
@@ -43,21 +47,51 @@ public class ModAnnouncementService {
   /** Only touched on the JavaFX thread. */
   private final ReadOnlyBooleanWrapper updating = new ReadOnlyBooleanWrapper(false);
 
-  public List<ModAnnouncement> getAnnouncements() {
+  /** What is listed at the moment, for all views. */
+  private final ObservableList<ModAnnouncement> announcements = FXCollections.observableArrayList();
+  private final ObservableList<ModAnnouncement> readOnlyAnnouncements = FXCollections.unmodifiableObservableList(announcements);
+  /** Not saved: after a restart the user sees them again. */
+  private final Set<ClientConfiguration.Announcement> dismissed = new HashSet<>();
+
+  /**
+   * Announcements in the current configuration, without those the user has dismissed. The list is always the same one
+   * and loses an announcement when it is dismissed.
+   */
+  public ObservableList<ModAnnouncement> getAnnouncements() {
+    List<ModAnnouncement> current = readAnnouncements();
+    if (!configurations(current).equals(configurations(announcements))) {
+      announcements.setAll(current);
+    }
+    return readOnlyAnnouncements;
+  }
+
+  private static List<ClientConfiguration.Announcement> configurations(List<ModAnnouncement> announcements) {
+    return announcements.stream().map(ModAnnouncement::getConfiguration).toList();
+  }
+
+  /** Hides the announcement until the client is restarted, or its wording changes. */
+  public void dismiss(ModAnnouncement announcement) {
+    JavaFxUtil.assertApplicationThread();
+    dismissed.add(announcement.getConfiguration());
+    announcements.removeIf(listed -> listed.getConfiguration().equals(announcement.getConfiguration()));
+  }
+
+  private List<ModAnnouncement> readAnnouncements() {
     ClientConfiguration configuration = preferencesService.getClientRemoteConfiguration();
     if (configuration == null || configuration.getAnnouncements() == null) {
       return List.of();
     }
-    List<ModAnnouncement> announcements = new ArrayList<>();
+    List<ModAnnouncement> usable = new ArrayList<>();
     for (ClientConfiguration.Announcement entry : configuration.getAnnouncements()) {
       // a trailing comma in the JSON array yields a null entry
       if (entry == null || StringUtils.isBlank(entry.getTitle())) {
         log.warn("Ignoring mod announcement without title: {}", entry);
         continue;
       }
-      announcements.add(new ModAnnouncement(-1 - announcements.size(), entry));
+      usable.add(new ModAnnouncement(-1 - usable.size(), entry));
     }
-    return announcements;
+    usable.removeIf(announcement -> dismissed.contains(announcement.getConfiguration()));
+    return usable;
   }
 
   /** Whether an update started from an announcement is under way. */
