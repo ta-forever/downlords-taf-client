@@ -3,6 +3,7 @@ package com.faforever.client.game;
 import com.faforever.client.chat.ChatService;
 import com.faforever.client.fa.relay.event.AutoJoinRequestEvent;
 import com.faforever.client.fx.DefaultImageView;
+import com.faforever.client.fx.ClickableUrls;
 import com.faforever.client.fx.Controller;
 import com.faforever.client.fx.JavaFxUtil;
 import com.faforever.client.i18n.I18n;
@@ -131,6 +132,7 @@ public class GameTileController implements Controller<Node> {
 
   public void initialize() {
     watchButton = watchButtonController.getRoot();
+    ClickableUrls.install(gameTitleLabel, i18n);
     mapImageView.setDefaultImage(uiService.getThemeImage(UiService.UNKNOWN_MAP_IMAGE));
 
     modsLabel.managedProperty().bind(modsLabel.visibleProperty());

@@ -240,6 +240,8 @@ compileTestJava {
   // Mod announcements from dfc-config: listed first in table and tiles, forced mod update.
   include '**/game/ModAnnouncement*Test.java'
   include '**/game/PrependedListTest.java'
+  // URLs in game cards and the game detail pane: blue, copied by a click.
+  include '**/fx/ClickableUrlsTest.java'
   include '**/game/StagingConsoleCommandsTest.java'
   include '**/game/StagingUpdateRatingTypeTest.java'
   // Install dialog: the Open Annihilation engine section is shown only when the server offers it for the mod.

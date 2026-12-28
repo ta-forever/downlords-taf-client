@@ -1,5 +1,6 @@
 package com.faforever.client.game;
 
+import com.faforever.client.fx.ClickableUrls;
 import com.faforever.client.fx.Controller;
 import com.faforever.client.fx.JavaFxUtil;
 import com.faforever.client.i18n.I18n;
@@ -14,6 +15,7 @@ import javafx.beans.binding.Bindings;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextArea;
 import javafx.scene.layout.Pane;
 import lombok.RequiredArgsConstructor;
@@ -52,15 +54,21 @@ public class ModAnnouncementController implements Controller<Node> {
   public void initialize() {
     updateButton.disableProperty().bind(modAnnouncementService.updatingProperty());
     JavaFxUtil.bindManagedToVisible(updateButton, modLabel);
+    ClickableUrls.install(titleLabel, i18n);
+    if (textLabel != null) {
+      ClickableUrls.install(textLabel, i18n);
+    }
     if (textArea != null) {
+      ClickableUrls.install(textArea, i18n);
       fitHeightToText(textArea);
     }
   }
 
   /** A text area has a fixed number of rows by default; this one is to be as tall as its text, like a label. */
   private static void fitHeightToText(TextArea textArea) {
-    // Only the skin's own text node has the exact height, and it can be looked up once the whole skin is in place
-    textArea.skinProperty().addListener(observable -> Platform.runLater(() -> {
+    // Only the skin's own text node has the exact height, and it can be looked up once the scroll pane around it has
+    // a skin too. ClickableUrls has already given the text area its own.
+    ((ScrollPane) textArea.lookup(".scroll-pane")).skinProperty().addListener(observable -> Platform.runLater(() -> {
       Node text = textArea.lookup(".text");
       if (text != null) {
         textArea.prefHeightProperty().bind(Bindings.createDoubleBinding(
