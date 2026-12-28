@@ -3,7 +3,6 @@ package com.faforever.client.game;
 import com.faforever.client.chat.ChatService;
 import com.faforever.client.fa.relay.event.AutoJoinRequestEvent;
 import com.faforever.client.fx.DefaultImageView;
-import com.faforever.client.fx.ClickableUrls;
 import com.faforever.client.fx.Controller;
 import com.faforever.client.fx.JavaFxUtil;
 import com.faforever.client.galacticwar.GalacticWarService;
@@ -350,7 +349,6 @@ public class GameDetailController implements Controller<Pane> {
     playerService.getPlayersById().addListener(playersByIdListener);
 
     JavaFxUtil.addLabelContextMenus(uiService, gameTitleLabel, hostLabel);
-    ClickableUrls.install(gameTitleLabel, i18n);
     gameDetailRoot.parentProperty().addListener(observable -> {
       if (!(gameDetailRoot.getParent() instanceof Pane)) {
         return;

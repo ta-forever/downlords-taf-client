@@ -240,7 +240,7 @@ compileTestJava {
   // Mod announcements from dfc-config: listed first in table and tiles, forced mod update.
   include '**/game/ModAnnouncement*Test.java'
   include '**/game/PrependedListTest.java'
-  // URLs in game cards and the game detail pane: blue, copied by a click.
+  // URLs in announcements: blue, copied by a click.
   include '**/fx/ClickableUrlsTest.java'
   include '**/game/StagingConsoleCommandsTest.java'
   include '**/game/StagingUpdateRatingTypeTest.java'

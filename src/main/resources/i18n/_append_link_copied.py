@@ -1,4 +1,4 @@
-"""Adds clipboard.linkCopied, shown after clicking a URL in a game card or the game detail pane."""
+"""Adds clipboard.linkCopied, shown after clicking a URL in an announcement."""
 import os
 
 KEY = 'clipboard.linkCopied'

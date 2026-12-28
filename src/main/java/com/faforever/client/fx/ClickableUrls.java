@@ -22,8 +22,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Shows URLs within the text of a label or text area in blue, and lets the user copy one by clicking it. It is copied rather than opened,
- * because the text may come from any player, eg a game title.
+ * Shows URLs within the text of a label or text area in blue, and lets the user copy one by clicking it.
+ * Only for text that we publish ourselves, such as announcements. Not for text by players, such as game titles: they
+ * could link to anything, and this would invite others to follow.
  */
 public final class ClickableUrls {
 
@@ -45,7 +46,7 @@ public final class ClickableUrls {
     control.addEventFilter(MouseEvent.MOUSE_MOVED, event -> onHover(urlAt(event), event));
     control.addEventFilter(MouseEvent.MOUSE_EXITED, event -> onHover(null, event));
     control.addEventFilter(MouseEvent.MOUSE_CLICKED, this::onClicked);
-    // eg the game ended while the mouse was over its card
+    // eg an announcement was dismissed while the mouse was over its card
     control.sceneProperty().addListener(observable -> tooltip.hide());
   }
 
