@@ -12,6 +12,8 @@ jobs:
   checks:
 
     runs-on: ubuntu-latest
+    # A hung test would otherwise block the job for the 6 hours that GitHub allows
+    timeout-minutes: 20
 
     steps:
       - uses: actions/checkout@v3
