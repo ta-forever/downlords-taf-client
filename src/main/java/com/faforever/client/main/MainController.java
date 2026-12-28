@@ -445,11 +445,17 @@ public class MainController implements Controller<Node> {
     enterLoggedOutState();
 
     JavaFxUtil.assertApplicationThread();
-    stage.setMaximized(mainWindowPrefs.getMaximized());
+    // On macOS the window always opens full screen (below). It is not maximized first, so that leaving full screen gives
+    // back a window of the size the player left it.
+    stage.setMaximized(!isMac && mainWindowPrefs.getMaximized());
     if (!stage.isMaximized()) {
       setWindowPosition(stage, mainWindowPrefs);
     }
     registerWindowListeners();
+    if (isMac) {
+      // Later, once the window is on screen
+      javafx.application.Platform.runLater(ch.micheljung.fxwindow.MacStage::enterFullScreen);
+    }
     notificationService.flushPendingImmediateNotifications();
   }
 

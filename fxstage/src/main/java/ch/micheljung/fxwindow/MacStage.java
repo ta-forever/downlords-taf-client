@@ -28,6 +28,32 @@ public class MacStage {
     stage.addEventHandler(WindowEvent.WINDOW_SHOWN, event -> blendTitleBars());
   }
 
+  /**
+   * Puts the window in full screen, as its green button does. {@link Stage#setFullScreen} is not used: it covers the
+   * screen with a window of its own, above the other windows of the client such as the game room.
+   */
+  public static void enterFullScreen() {
+    try {
+      // AppKit may only be called from the main thread, which is not the JavaFX thread of the tests
+      if ((Pointer.nativeValue(send(objcClass("NSThread"), "isMainThread")) & 0xff) == 0) {
+        return;
+      }
+      Pointer windows = send(application(), "windows");
+      for (long i = 0; i < Pointer.nativeValue(send(windows, "count")); i++) {
+        Pointer window = send(windows, "objectAtIndex:", i);
+        long style = Pointer.nativeValue(send(window, "styleMask"));
+        boolean visible = (Pointer.nativeValue(send(window, "isVisible")) & 0xff) != 0;
+        // Titled, resizable and not already in full screen
+        if (visible && (style & 1) != 0 && (style & 8) != 0 && (style & (1 << 14)) == 0) {
+          send(window, "toggleFullScreen:", Pointer.NULL);
+          return;
+        }
+      }
+    } catch (LinkageError | RuntimeException e) {
+      // The window stays as it is, the green button still works
+    }
+  }
+
   private static void disableWindowTabbing() {
     try {
       send(objcClass("NSWindow"), "setAllowsAutomaticWindowTabbing:", 0);
