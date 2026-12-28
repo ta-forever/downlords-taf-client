@@ -10,8 +10,10 @@ import com.faforever.client.map.MapService;
 import com.faforever.client.mod.FeaturedMod;
 import com.faforever.client.mod.ModService;
 import com.faforever.client.player.PlayerService;
+import com.faforever.client.preferences.AskAlwaysOrNever;
 import com.faforever.client.preferences.Preferences;
 import com.faforever.client.preferences.PreferencesService;
+import com.faforever.client.preferences.TotalAnnihilationPrefs;
 import com.faforever.client.remote.domain.GameStatus;
 import com.faforever.client.test.AbstractPlainJavaFxTest;
 import com.faforever.client.theme.UiService;
@@ -38,6 +40,7 @@ import javafx.scene.layout.VBox;
 import org.junit.Before;
 import org.junit.Test;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -62,6 +65,8 @@ public class ModAnnouncementViewTest extends AbstractPlainJavaFxTest {
   private final ModAnnouncementService modAnnouncementService = mock(ModAnnouncementService.class);
   private final JoinGameHelper joinGameHelper = mock(JoinGameHelper.class);
   private final ReadOnlyBooleanWrapper updating = new ReadOnlyBooleanWrapper();
+  private final I18n buttonI18n = mock(I18n.class);
+  private final TotalAnnihilationPrefs taPrefs = new TotalAnnihilationPrefs("taesc", null, null, AskAlwaysOrNever.ASK);
   private final List<Game> selected = new ArrayList<>();
   private ModAnnouncement announcement;
   private ObservableList<Game> games;
@@ -83,6 +88,10 @@ public class ModAnnouncementViewTest extends AbstractPlainJavaFxTest {
     when(modService.getFeaturedMod(anyString())).thenReturn(CompletableFuture.completedFuture(featuredMod));
     when(modService.getFeaturedModDisplayName(anyString())).thenReturn("TA Escalation");
     when(modAnnouncementService.updatingProperty()).thenReturn(updating.getReadOnlyProperty());
+    when(preferencesService.getTotalAnnihilation("taesc")).thenReturn(taPrefs);
+    when(preferencesService.isGameExeValid("taesc")).thenAnswer(invocation -> taPrefs.getInstalledExePath() != null);
+    when(buttonI18n.get("modAnnouncement.update")).thenReturn("Auto-update");
+    when(buttonI18n.get("game.create.download", "TA Escalation")).thenReturn("Install TA Escalation");
     Preferences preferences = preferences();
     when(preferencesService.getPreferences()).thenReturn(preferences);
     when(gameService.getCurrentGameProperty()).thenReturn(new SimpleObjectProperty<>());
@@ -122,7 +131,8 @@ public class ModAnnouncementViewTest extends AbstractPlainJavaFxTest {
   }
 
   private ModAnnouncementController loadView(String fxml) throws Exception {
-    ModAnnouncementController controller = new ModAnnouncementController(modAnnouncementService, modService);
+    ModAnnouncementController controller = new ModAnnouncementController(modAnnouncementService, modService,
+        preferencesService, buttonI18n);
     loadFxml(fxml, type -> controller);
     return controller;
   }
@@ -275,6 +285,18 @@ public class ModAnnouncementViewTest extends AbstractPlainJavaFxTest {
     assertEquals("", detail.textArea.getText());
     runOnFxThreadAndWait(() -> detail.setAnnouncement(announcement));
     assertTrue(detail.updateButton.isVisible() && detail.modLabel.isVisible());
+  }
+
+  @Test
+  public void buttonOffersInstallationUntilModIsInstalled() throws Exception {
+    ModAnnouncementController card = loadView("theme/play/mod_announcement_card.fxml");
+    runOnFxThreadAndWait(() -> card.setAnnouncement(announcement));
+    runOnFxThreadAndWait(() -> { });
+    assertEquals("Install TA Escalation", card.updateButton.getText());
+
+    taPrefs.setInstalledExePath(Path.of("TotalA.exe"));
+    runOnFxThreadAndWait(() -> { });
+    assertEquals("Auto-update", card.updateButton.getText());
   }
 
   @Test

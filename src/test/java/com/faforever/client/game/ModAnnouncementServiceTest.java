@@ -152,4 +152,12 @@ public class ModAnnouncementServiceTest extends AbstractPlainJavaFxTest {
     verify(eventBus).post(any(GameDirectoryChooseEvent.class));
     verifyNoInteractions(gameUpdater, notificationService);
   }
+
+  @Test
+  public void reportsModThatDoesNotExist() {
+    when(modService.getFeaturedMod("taesc")).thenReturn(CompletableFuture.failedFuture(new IllegalArgumentException("test")));
+    requestUpdate();
+    verify(notificationService).addImmediateErrorNotification(any(), any(), any());
+    verifyNoInteractions(gameUpdater, eventBus);
+  }
 }

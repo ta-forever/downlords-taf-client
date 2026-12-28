@@ -75,24 +75,31 @@ public class ModAnnouncementService {
     if (refuseWhileGameRunning()) {
       return;
     }
-    if (!preferencesService.isGameExeValid(modTechnical)) {
-      eventBus.post(new GameDirectoryChooseEvent(modTechnical));
-      return;
-    }
 
+    // looked up before anything else, because the install dialog silently ignores a mod that doesn't exist
     modService.getFeaturedMod(modTechnical)
-        .thenAccept(featuredMod -> notificationService.addNotification(new ImmediateNotification(
-            i18n.get("modAnnouncement.confirm.title", featuredMod.getDisplayName()),
-            i18n.get("modAnnouncement.confirm.text", featuredMod.getDisplayName()),
-            Severity.INFO,
-            List.of(
-                new Action(i18n.get("modAnnouncement.update"), event -> update(featuredMod)),
-                new Action(i18n.get("cancel"))))))
+        .thenAccept(featuredMod -> {
+          if (preferencesService.isGameExeValid(modTechnical)) {
+            confirmUpdate(featuredMod);
+          } else {
+            eventBus.post(new GameDirectoryChooseEvent(modTechnical));
+          }
+        })
         .exceptionally(throwable -> {
           log.warn("Mod {} of an announcement could not be looked up", modTechnical, throwable);
           notificationService.addImmediateErrorNotification(throwable, "modAnnouncement.failed", modTechnical);
           return null;
         });
+  }
+
+  private void confirmUpdate(FeaturedMod featuredMod) {
+    notificationService.addNotification(new ImmediateNotification(
+        i18n.get("modAnnouncement.confirm.title", featuredMod.getDisplayName()),
+        i18n.get("modAnnouncement.confirm.text", featuredMod.getDisplayName()),
+        Severity.INFO,
+        List.of(
+            new Action(i18n.get("modAnnouncement.update"), event -> update(featuredMod)),
+            new Action(i18n.get("cancel")))));
   }
 
   private void update(FeaturedMod featuredMod) {

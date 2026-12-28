@@ -2,8 +2,14 @@ package com.faforever.client.game;
 
 import com.faforever.client.fx.Controller;
 import com.faforever.client.fx.JavaFxUtil;
+import com.faforever.client.i18n.I18n;
+import com.faforever.client.mod.FeaturedMod;
 import com.faforever.client.mod.ModService;
+import com.faforever.client.preferences.PreferencesService;
+import com.faforever.client.preferences.TotalAnnihilationPrefs;
 import javafx.application.Platform;
+import javafx.beans.InvalidationListener;
+import javafx.beans.WeakInvalidationListener;
 import javafx.beans.binding.Bindings;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -25,6 +31,8 @@ public class ModAnnouncementController implements Controller<Node> {
 
   private final ModAnnouncementService modAnnouncementService;
   private final ModService modService;
+  private final PreferencesService preferencesService;
+  private final I18n i18n;
 
   public Pane announcementRoot;
   public Label titleLabel;
@@ -37,6 +45,8 @@ public class ModAnnouncementController implements Controller<Node> {
 
   private ModAnnouncement announcement;
   private Consumer<Game> onSelectedListener;
+  /** Kept here because the preferences, which outlive this view, only refer to it weakly. */
+  private InvalidationListener installationListener;
 
   @Override
   public void initialize() {
@@ -61,6 +71,8 @@ public class ModAnnouncementController implements Controller<Node> {
 
   public void setAnnouncement(ModAnnouncement announcement) {
     this.announcement = announcement;
+    installationListener = null;
+    updateButton.setText(i18n.get("modAnnouncement.update"));
     titleLabel.setText(announcement.getTitle());
     if (textLabel != null) {
       textLabel.setText(announcement.getText());
@@ -79,8 +91,27 @@ public class ModAnnouncementController implements Controller<Node> {
           // the detail pane may have moved on to another announcement
           if (this.announcement == announcement) {
             modLabel.setText(featuredMod.getDisplayName());
+            labelButtonByInstallation(featuredMod);
           }
         }));
+  }
+
+  /** The button offers to install a mod that the user doesn't have, until they have installed it. */
+  private void labelButtonByInstallation(FeaturedMod featuredMod) {
+    ModAnnouncement shown = announcement;
+    Runnable updateText = () -> {
+      if (announcement == shown) {
+        updateButton.setText(preferencesService.isGameExeValid(featuredMod.getTechnicalName())
+            ? i18n.get("modAnnouncement.update")
+            : i18n.get("game.create.download", featuredMod.getDisplayName()));
+      }
+    };
+    updateText.run();
+    installationListener = observable -> JavaFxUtil.runLater(updateText);
+    WeakInvalidationListener weakListener = new WeakInvalidationListener(installationListener);
+    TotalAnnihilationPrefs taPrefs = preferencesService.getTotalAnnihilation(featuredMod.getTechnicalName());
+    taPrefs.getInstalledExePathProperty().addListener(weakListener);
+    taPrefs.getEngineProperty().addListener(weakListener);
   }
 
   public void setOnSelectedListener(Consumer<Game> onSelectedListener) {
