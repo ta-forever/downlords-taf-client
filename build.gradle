@@ -240,6 +240,8 @@ compileTestJava {
   include '**/chat/ChatControllerTest.java'
   // Pins that an ICE adapter that ignores quit is killed: a leftover one breaks the next game's connections.
   include '**/fa/relay/ice/IceAdapterImplTest.java'
+  // macOS: calls the player back when a game is full or starts.
+  include '**/fx/MacAttentionTest.java'
   // Open Annihilation engine support: policy, command lines, installer, launch-server protocol.
   include '**/fa/oa/**'
   // Library mods (OA Library games): discovery over temp folders and canned --list-content output, .oalaunch writer, commands.

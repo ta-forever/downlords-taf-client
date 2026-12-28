@@ -2159,6 +2159,7 @@ public class GameService implements InitializingBean {
               && game.getTeams().values().stream().anyMatch(team -> playerService.getCurrentPlayer().isPresent() && team.contains(playerService.getCurrentPlayer().get().getUsername()))
               && !platformService.isWindowFocused(faWindowTitle)) {
             platformService.focusWindow(faWindowTitle);
+            eventBus.post(new MyGameStartingEvent());
           }
         });
         eventBus.post(new GameAddedEvent(game));
