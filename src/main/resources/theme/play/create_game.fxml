@@ -54,8 +54,8 @@
                 <RowConstraints vgrow="NEVER"/>
               </rowConstraints>
             <children>
-                <CheckBox fx:id="onlyForFriendsCheckBox" mnemonicParsing="false" text="%game.create.onlyFriends" GridPane.columnIndex="0" GridPane.rowIndex="0"/>
-                <PasswordField fx:id="passwordTextField" promptText="%game.create.password" GridPane.columnIndex="0" GridPane.rowIndex="1"/>
+                <CheckBox fx:id="onlyForFriendsCheckBox" minWidth="-Infinity" mnemonicParsing="false" text="%game.create.onlyFriends" GridPane.columnIndex="0" GridPane.rowIndex="0"/>
+                <PasswordField fx:id="passwordTextField" minWidth="180.0" promptText="%game.create.password" GridPane.columnIndex="0" GridPane.rowIndex="1"/>
                 <HBox spacing="6.0" GridPane.columnIndex="0" GridPane.rowIndex="2" GridPane.columnSpan="3">
                     <CheckBox fx:id="reservedSlotsCheckBox" mnemonicParsing="false" text="%reservedSlots.enable">
                         <tooltip>
@@ -69,8 +69,8 @@
                            maxWidth="1.7976931348623157E308" HBox.hgrow="ALWAYS"/>
                 </HBox>
                 <Label text="%game.create.liveReplay" GridPane.columnIndex="1" GridPane.rowIndex="0"/>
-                <ComboBox fx:id="liveReplayOptionComboBox" maxHeight="40.0" maxWidth="165.0"
-                          minHeight="40.0" minWidth="165.0" prefHeight="40.0" prefWidth="165.0"
+                <ComboBox fx:id="liveReplayOptionComboBox" maxHeight="40.0" maxWidth="225.0"
+                          minHeight="40.0" minWidth="165.0" prefHeight="40.0" prefWidth="225.0"
                           GridPane.columnIndex="1" GridPane.rowIndex="1"/>
                 <Label maxHeight="1.7976931348623157E308" maxWidth="1.7976931348623157E308" text="%games.create.maxPlayers" wrapText="true"
                        GridPane.columnIndex="2" GridPane.rowIndex="0"/>
@@ -114,7 +114,7 @@
             <ListView fx:id="featuredModListView" VBox.vgrow="SOMETIMES" prefHeight="180"/>
             <!-- why the Open Annihilation Library section offers nothing -->
             <HBox fx:id="libraryNoticeBox" alignment="CENTER_LEFT" spacing="10.0" visible="false" managed="false">
-                <Label fx:id="libraryNoticeLabel" wrapText="true" HBox.hgrow="ALWAYS" maxWidth="1.7976931348623157E308"/>
+                <Label fx:id="libraryNoticeLabel" wrapText="true" minHeight="-Infinity" HBox.hgrow="ALWAYS" maxWidth="1.7976931348623157E308"/>
                 <Button fx:id="libraryOpenOaButton" mnemonicParsing="false" onAction="#onLibraryOpenOaClicked"
                         text="%library.prompt.openOa" visible="false" managed="false"/>
             </HBox>
@@ -135,11 +135,11 @@
                     <Tooltip text="%games.create.rankedEnabled.tooltip"/>
                 </tooltip>
             </ListView>
-            <Button fx:id="openGameFolderButton" maxWidth="1.7976931348623157E308" mnemonicParsing="false"
+            <Button fx:id="openGameFolderButton" visible="false" maxWidth="1.7976931348623157E308" mnemonicParsing="false"
                     onAction="#onOpenGameFolderClicked" styleClass="more-button-padding"
                     text="%game.create.openModFolder" GridPane.halignment="LEFT">
             </Button>
-            <Button fx:id="installGameButton" maxWidth="1.7976931348623157E308" mnemonicParsing="false"
+            <Button fx:id="installGameButton" visible="false" maxWidth="1.7976931348623157E308" mnemonicParsing="false"
                     onAction="#onInstallSelectedModClicked" styleClass="more-button-padding"
                     text="%game.create.download" GridPane.halignment="LEFT">
             </Button>
@@ -153,8 +153,10 @@
             <children>
                 <ListView fx:id="mapListView" maxHeight="1.7976931348623157E308" VBox.vgrow="ALWAYS"/>
                 <Button maxWidth="1.7976931348623157E308" mnemonicParsing="false"
+                        wrapText="true" textAlignment="CENTER" minHeight="-Infinity"
                         onAction="#onDownloadMapButtonClicked" text="%map.preview.download"/>
                 <Button fx:id="randomMapButton" maxWidth="1.7976931348623157E308" mnemonicParsing="false"
+                        wrapText="true" textAlignment="CENTER" minHeight="-Infinity"
                         onAction="#onRandomMapButtonClicked" text="%game.create.randomMap"/>
             </children>
         </VBox>

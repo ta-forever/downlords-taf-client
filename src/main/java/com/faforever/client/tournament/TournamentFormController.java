@@ -111,10 +111,23 @@ public class TournamentFormController implements Controller<Node> {
     return formRoot;
   }
 
+  /** Shows the server's name of a tournament format, eg "single_elimination", in the player's language. */
+  private StringConverter<String> formatNames() {
+    return new StringConverter<>() {
+      @Override public String toString(String format) {
+        return format == null ? "" : i18n.getWithDefault(format, "tournament.format." + format);
+      }
+      @Override public String fromString(String s) {
+        throw new UnsupportedOperationException("Not needed");
+      }
+    };
+  }
+
   @FXML
   public void initialize() {
     // Format combos
     formatCombo.getItems().addAll("single_elimination", "double_elimination", "swiss", "king_of_the_hill");
+    formatCombo.setConverter(formatNames());
     formatCombo.getSelectionModel().selectFirst();
     bestOfCombo.getItems().addAll(1, 3, 5);
     bestOfCombo.getSelectionModel().selectFirst();
@@ -142,6 +155,7 @@ public class TournamentFormController implements Controller<Node> {
     });
     topCutCombo.setValue(4);
     topCutFormatCombo.getItems().addAll("single_elimination", "double_elimination");
+    topCutFormatCombo.setConverter(formatNames());
     topCutFormatCombo.getSelectionModel().selectFirst();
 
     // Wire swiss-row visibility to the format selection and to the
