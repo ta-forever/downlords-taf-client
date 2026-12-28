@@ -32,6 +32,7 @@ import javafx.beans.value.ObservableValue;
 import javafx.beans.value.WeakChangeListener;
 import javafx.collections.ObservableList;
 import javafx.collections.transformation.SortedList;
+import javafx.css.PseudoClass;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.control.SortEvent;
@@ -66,6 +67,8 @@ import static com.faforever.client.leaderboard.LeaderboardService.DEFAULT_RATING
 @Component
 @RequiredArgsConstructor
 public class GamesTableController implements Controller<Node> {
+  /** Lets the style sheet mark the row of a {@link ModAnnouncement}. */
+  private static final PseudoClass ANNOUNCEMENT = PseudoClass.getPseudoClass("announcement");
 
   private final MapService mapService;
   private final LibraryMapPreviewService libraryMapPreviewService;
@@ -363,6 +366,7 @@ public class GamesTableController implements Controller<Node> {
         } else {
           setTooltip(tooltip);
         }
+        pseudoClassStateChanged(ANNOUNCEMENT, !empty && game instanceof ModAnnouncement);
         greyOutIfUnjoinable();
       }
 

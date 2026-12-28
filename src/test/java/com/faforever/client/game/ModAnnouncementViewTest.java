@@ -16,11 +16,14 @@ import com.faforever.client.remote.domain.GameStatus;
 import com.faforever.client.test.AbstractPlainJavaFxTest;
 import com.faforever.client.theme.UiService;
 import com.faforever.client.update.ClientConfiguration;
+import ch.micheljung.fxwindow.FxStage;
+import ch.micheljung.waitomo.WaitomoTheme;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
+import javafx.css.PseudoClass;
 import javafx.event.Event;
 import javafx.scene.Node;
 import javafx.scene.control.ComboBox;
@@ -30,6 +33,7 @@ import javafx.scene.input.Clipboard;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.Pane;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import org.junit.Before;
 import org.junit.Test;
@@ -89,7 +93,14 @@ public class ModAnnouncementViewTest extends AbstractPlainJavaFxTest {
     when(tooltipController.getRoot()).thenReturn(new Pane());
     when(uiService.loadFxml("theme/play/game_tooltip.fxml")).thenReturn(tooltipController);
     when(uiService.createCustomTooltip(any())).thenReturn(new javafx.scene.control.Tooltip());
-    getRoot().getStylesheets().add(getThemeFileUrl("theme/style.css").toExternalForm());
+    // all of the client's style sheets, in its order: rows look quite different without the base theme
+    getRoot().getStylesheets().setAll(
+        FxStage.BASE_CSS.toExternalForm(),
+        WaitomoTheme.WAITOMO_CSS.toExternalForm(),
+        getThemeFileUrl("theme/colors.css").toExternalForm(),
+        getThemeFileUrl("theme/icons.css").toExternalForm(),
+        getThemeFileUrl("theme/style.css").toExternalForm(),
+        getThemeFileUrl("theme/style_extension.css").toExternalForm());
   }
 
   private static Preferences preferences() {
@@ -163,13 +174,33 @@ public class ModAnnouncementViewTest extends AbstractPlainJavaFxTest {
     runOnFxThreadAndWait(() -> {
       table.gamesTable.applyCss();
       table.gamesTable.layout();
+      List<Object> framed = table.gamesTable.lookupAll(".table-row-cell").stream()
+          .filter(node -> node.getPseudoClassStates().contains(PseudoClass.getPseudoClass("announcement")))
+          .<Object>map(node -> ((javafx.scene.control.TableRow<?>) node).getItem())
+          .toList();
+      assertEquals("only the announcement's row is framed", List.of(announcement), framed);
+      Region row = tableRow(table, announcement);
+      assertEquals(2, row.getBorder().getStrokes().get(0).getWidths().getTop(), 0);
+      assertEquals("the frame must not move the cells away from their columns",
+          cellBounds(tableRow(table, games.get(0))), cellBounds(row));
       // a double click joins a game, but there is nothing to join here
-      Node row = table.gamesTable.lookupAll(".table-row-cell").stream()
-          .filter(node -> ((javafx.scene.control.TableRow<?>) node).getItem() == announcement)
-          .findFirst().orElseThrow();
       Event.fireEvent(row, press(2));
     });
     verifyNoInteractions(joinGameHelper);
+  }
+
+  private static Region tableRow(GamesTableController table, Game game) {
+    return table.gamesTable.lookupAll(".table-row-cell").stream()
+        .map(node -> (javafx.scene.control.TableRow<?>) node)
+        .filter(row -> row.getItem() == game)
+        .findFirst().orElseThrow();
+  }
+
+  /** Horizontal extent of each cell of a row. */
+  private static List<String> cellBounds(Region row) {
+    return row.getChildrenUnmodifiable().stream()
+        .map(cell -> cell.getBoundsInParent().getMinX() + "-" + cell.getBoundsInParent().getMaxX())
+        .collect(Collectors.toList());
   }
 
   @SuppressWarnings("unchecked")

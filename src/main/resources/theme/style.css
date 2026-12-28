@@ -1944,6 +1944,15 @@
   -fx-border-width: 0;
 }
 
+/* A mod announcement in the games table: framed like its card in the tile view, so it isn't overlooked.
+   The padding cancels the border's width, which would otherwise narrow the cells and misalign them with the
+   columns. (Rows are see-through, so a frame can't be made of two backgrounds.) */
+.table-row-cell:announcement {
+  -fx-border-color: -fx-accent;
+  -fx-border-width: 2;
+  -fx-padding: -2;
+}
+
 /************** Dialog ***********/
 
 .dialog-framed {
