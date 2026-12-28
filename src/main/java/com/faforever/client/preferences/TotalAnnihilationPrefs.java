@@ -83,7 +83,13 @@ public class TotalAnnihilationPrefs {
 
   public ObjectProperty<GameEngine> getEngineProperty() { return engine; }
   /** Never null: preferences.json written before the engine choice existed has no value. */
-  public GameEngine getEngine() { return this.engine.get() == null ? GameEngine.CAVEDOG : this.engine.get(); }
+  public GameEngine getEngine() {
+    if (com.sun.jna.Platform.isMac()) {
+      // TotalA.exe cannot run there, whatever an older client saved
+      return GameEngine.OPEN_ANNIHILATION;
+    }
+    return this.engine.get() == null ? GameEngine.CAVEDOG : this.engine.get();
+  }
   public void setEngine(GameEngine engine) { this.engine.set(engine); }
 
   public ObjectProperty<EngineUpdates> getOaInstallationProperty() { return oaInstallation; }

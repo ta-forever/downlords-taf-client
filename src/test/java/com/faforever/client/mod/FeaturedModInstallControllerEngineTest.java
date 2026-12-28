@@ -124,8 +124,11 @@ public class FeaturedModInstallControllerEngineTest extends AbstractPlainJavaFxT
   public void engineSectionShowsAndSwitchingRevealsTheOaOptions() throws Exception {
     load(true);
     assertThat(instance.engineBox.isVisible(), is(true));
-    assertThat(instance.cavedogRadioButton.isSelected(), is(true));
-    assertThat(instance.oaOptionsBox.isVisible(), is(false));
+    // TotalA.exe cannot run on macOS
+    boolean mac = com.sun.jna.Platform.isMac();
+    assertThat(instance.cavedogRadioButton.isSelected(), is(!mac));
+    assertThat(instance.cavedogRadioButton.isDisabled(), is(mac));
+    assertThat(instance.oaOptionsBox.isVisible(), is(mac));
 
     runOnFxThreadAndWait(() -> instance.oaRadioButton.setSelected(true));
     assertThat(instance.oaOptionsBox.isVisible(), is(true));

@@ -243,6 +243,7 @@ public class FeaturedModInstallController implements Controller<Node> {
 
     boolean oa = supported && taPrefs.isOpenAnnihilation();
     (oa ? oaRadioButton : cavedogRadioButton).setSelected(true);
+    cavedogRadioButton.setDisable(com.sun.jna.Platform.isMac());
     switch (taPrefs.getOaInstallation()) {
       case OWN_INSTALL -> oaExistingRadioButton.setSelected(true);
       case OPEN_ANNIHILATION -> oaSelfUpdatingRadioButton.setSelected(true);
