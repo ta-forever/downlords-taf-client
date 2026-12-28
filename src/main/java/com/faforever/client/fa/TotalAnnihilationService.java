@@ -447,6 +447,22 @@ public class TotalAnnihilationService {
     return preferencesService.isOpenAnnihilation(modTechnical);
   }
 
+  private static String oaArgs(String extraArgs) {
+    return com.sun.jna.Platform.isMac() ? withFullScreen(extraArgs) : extraArgs;
+  }
+
+  /**
+   * Open Annihilation opens in a window on macOS, unlike on Windows. {@code -df} opens it full screen for this run, and
+   * Option+Return still switches back. A player who asked for {@code -d} or {@code -df} keeps that choice.
+   */
+  static String withFullScreen(String extraArgs) {
+    if (extraArgs == null || extraArgs.isBlank()) {
+      return "-df";
+    }
+    boolean chosen = Arrays.stream(extraArgs.trim().split("\\s+")).anyMatch(arg -> arg.startsWith("-d"));
+    return chosen ? extraArgs : extraArgs + " -df";
+  }
+
   private void startOaLaunchServer(String modTechnical, OaLaunchServer.Mode mode) throws IOException {
     stopOaLaunchServer();
     TotalAnnihilationPrefs prefs = preferencesService.getTotalAnnihilation(modTechnical);
@@ -457,7 +473,7 @@ public class TotalAnnihilationService {
       if (libraryPlan == null) {
         throw new IOException("No Library mod was chosen for this game");
       }
-      oaLaunchServer = new OaLaunchServer(oaExe, prefs.getOaExtraArgs(),
+      oaLaunchServer = new OaLaunchServer(oaExe, oaArgs(prefs.getOaExtraArgs()),
           gameId -> preferencesService.getNewLogFile("oa", gameId), preferencesService.getFafLogDirectory(), libraryPlan,
           mode);
       this.launchServerPort = oaLaunchServer.start();
@@ -471,7 +487,7 @@ public class TotalAnnihilationService {
       }
     }
     Path farkDir = preferencesService.getFafLogDirectory();
-    oaLaunchServer = new OaLaunchServer(oaExe, prefs.getInstalledPath(), prefs.getOaExtraArgs(),
+    oaLaunchServer = new OaLaunchServer(oaExe, prefs.getInstalledPath(), oaArgs(prefs.getOaExtraArgs()),
         gameId -> preferencesService.getNewLogFile("oa", gameId), farkDir, mode);
     this.launchServerPort = oaLaunchServer.start();
   }
@@ -490,7 +506,7 @@ public class TotalAnnihilationService {
       Path oaExe = oaInstallationService.ensureExecutable(modTechnical).join();
       oaProfileInstaller.ensureInstalled(modTechnical, prefs.getInstalledPath());
       return launch(prefs.getInstalledPath(), OaCommands.offline(oaExe, prefs.getInstalledPath(),
-          true, prefs.getOaExtraArgs()));
+          true, oaArgs(prefs.getOaExtraArgs())));
     }
     startLaunchServer(modTechnical, 0);
 

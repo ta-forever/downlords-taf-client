@@ -10,12 +10,12 @@ import com.sun.jna.Function;
 import com.sun.jna.NativeLong;
 import com.sun.jna.Pointer;
 import javafx.application.Platform;
+import javafx.stage.Window;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.stereotype.Component;
 
-import com.faforever.client.ui.StageHolder;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -63,7 +63,8 @@ public class MacAttention implements InitializingBean {
         return;
       }
       Platform.runLater(() -> {
-        if (StageHolder.getStage().isFocused()) {
+        // The main window or the detached game room
+        if (Window.getWindows().stream().anyMatch(Window::isFocused)) {
           return;
         }
         bounceDockIcon();

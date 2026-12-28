@@ -18,11 +18,22 @@ public class MacStage {
     controller.controlBox.setVisible(false);
     controller.controlBox.setManaged(false);
 
+    // Otherwise a new window opened while the main one is full screen becomes a full screen tab
+    disableWindowTabbing();
+
     // Like other Mac apps: no message when entering full screen, and Escape stays free for closing dialogs
     stage.setFullScreenExitHint("");
     stage.setFullScreenExitKeyCombination(KeyCombination.NO_MATCH);
 
     stage.addEventHandler(WindowEvent.WINDOW_SHOWN, event -> blendTitleBars());
+  }
+
+  private static void disableWindowTabbing() {
+    try {
+      send(objcClass("NSWindow"), "setAllowsAutomaticWindowTabbing:", 0);
+    } catch (LinkageError | RuntimeException e) {
+      // Only the tabbing preference is lost
+    }
   }
 
   /** Gives title bars the background colour of the client's dark theme. */
