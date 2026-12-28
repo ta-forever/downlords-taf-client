@@ -19,6 +19,8 @@ public interface RatingService {
   double calculateQuality(Replay replay);
 
   /// metric: "kl" or "quality"
+  /// The two highest rated players always go to opposite teams. The overloads below do the same
+  /// unless the pins or preselections prevent it.
   public List<Player> getBalancedTeams(Game game);
 
   /**

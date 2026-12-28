@@ -185,7 +185,10 @@ public class JSkillsRatingService implements RatingService {
 
     // Search every orientation of the free edges; for each, pin the edge members to
     // opposite teams and let trySplit balance the remaining free players. Keep the
-    // best-scoring feasible split. Edge counts are tiny (<= maxPlayers/2), so 2^n is cheap.
+    // best-scoring feasible split, preferring any that separates the two highest rated players.
+    // Edge counts are tiny (<= maxPlayers/2), so 2^n is cheap.
+    Set<Integer> topTwo = getTopTwoPlayerIds(hostAndPlayers, ratings);
+    boolean bestSeparatesTopTwo = false;
     double bestScore = Double.NEGATIVE_INFINITY;
     List<Player> best = null;
     int orientations = 1 << freeEdges.size();
@@ -202,7 +205,9 @@ public class JSkillsRatingService implements RatingService {
         continue;
       }
       double score = scoreOrder(order, ratings);
-      if (score > bestScore) {
+      boolean separatesTopTwo = isTopTwoSeparated(getTeam0(order), topTwo);
+      if (isBetterSplit(separatesTopTwo, score, bestSeparatesTopTwo, bestScore)) {
+        bestSeparatesTopTwo = separatesTopTwo;
         bestScore = score;
         best = order;
       }
@@ -227,6 +232,49 @@ public class JSkillsRatingService implements RatingService {
       (i % 2 == 0 ? team0 : team1).add(order.get(i));
     }
     return computeScore(team0, team1, ratings);
+  }
+
+  /** Team 0 of an interleaved order, i.e. the players at the even positions. */
+  private static List<Player> getTeam0(List<Player> order) {
+    return IntStream.range(0, order.size())
+        .filter(i -> i % 2 == 0)
+        .mapToObj(order::get)
+        .toList();
+  }
+
+  /** The rating a player sees ({@code mean - 3*sigma}), as opposed to the mean that balance is computed from. */
+  private static double getDisplayedRating(Player player,
+                                           Map<Integer, javafx.util.Pair<String, LeaderboardRating>> ratings) {
+    LeaderboardRating rating = ratings.get(player.getId()).getValue();
+    return rating.getMean() - 3 * rating.getDeviation();
+  }
+
+  /**
+   * The two highest rated players, who must be on opposite teams. Goes by displayed rating, so that it is
+   * the two players everybody in the lobby sees as the strongest. Ties are broken by player id to keep the
+   * choice independent of roster order.
+   */
+  private static Set<Integer> getTopTwoPlayerIds(List<Player> players,
+                                                 Map<Integer, javafx.util.Pair<String, LeaderboardRating>> ratings) {
+    return players.stream()
+        .sorted(Comparator.comparingDouble((Player p) -> -getDisplayedRating(p, ratings))
+            .thenComparing(Player::getId))
+        .limit(2)
+        .map(Player::getId)
+        .collect(Collectors.toSet());
+  }
+
+  private static boolean isTopTwoSeparated(List<Player> team0, Set<Integer> topTwo) {
+    return topTwo.size() < 2 || team0.stream().filter(p -> topTwo.contains(p.getId())).count() == 1;
+  }
+
+  /**
+   * Separating the two highest rated players outranks any difference in balance score. It is a preference
+   * rather than a filter because host pins and position preselections may make it impossible.
+   */
+  private static boolean isBetterSplit(boolean separatesTopTwo, double score,
+                                       boolean bestSeparatesTopTwo, double bestScore) {
+    return separatesTopTwo == bestSeparatesTopTwo ? score > bestScore : separatesTopTwo;
   }
 
   /**
@@ -271,6 +319,9 @@ public class JSkillsRatingService implements RatingService {
    * a split (a team is over-pinned), the unassigned players are pinned to the
    * under-pinned team, all non-host players are unpinned from the over-pinned
    * team, and the freed players are then balanced around what remains.</p>
+   *
+   * <p>The two highest rated players go to opposite teams unless the pins
+   * prevent it.</p>
    *
    * @param hostId the host's player id (never unpinned), or null
    */
@@ -321,6 +372,8 @@ public class JSkillsRatingService implements RatingService {
       }
     }
 
+    Set<Integer> topTwo = getTopTwoPlayerIds(allPlayers, ratings);
+    boolean bestSeparatesTopTwo = false;
     double bestScore = Double.NEGATIVE_INFINITY;
     List<Player> bestTeam0 = null;
     List<Player> bestTeam1 = null;
@@ -343,7 +396,9 @@ public class JSkillsRatingService implements RatingService {
           }
         }
         double score = computeScore(team0, team1, ratings);
-        if (score > bestScore) {
+        boolean separatesTopTwo = isTopTwoSeparated(team0, topTwo);
+        if (isBetterSplit(separatesTopTwo, score, bestSeparatesTopTwo, bestScore)) {
+          bestSeparatesTopTwo = separatesTopTwo;
           bestScore = score;
           bestTeam0 = team0;
           bestTeam1 = team1;
@@ -421,8 +476,8 @@ public class JSkillsRatingService implements RatingService {
     return result;
   }
 
-  private List<Player> balancePlayers(List<Player> allPlayers,
-                                      Map<Integer, javafx.util.Pair<String, LeaderboardRating>> distilledRatings) {
+  List<Player> balancePlayers(List<Player> allPlayers,
+                              Map<Integer, javafx.util.Pair<String, LeaderboardRating>> distilledRatings) {
     List<Player> firstPlayersPartnersPool = allPlayers.subList(1, allPlayers.size());
     int numTeammates = firstPlayersPartnersPool.size() / 2;
     List<List<Player>> combinations = generateCombinations(firstPlayersPartnersPool, numTeammates);
@@ -436,10 +491,16 @@ public class JSkillsRatingService implements RatingService {
       }
     }
 
+    // Without pins there is always a split that separates the two highest rated players, so
+    // the others can be left out before the weighted random choice below.
+    Set<Integer> topTwo = getTopTwoPlayerIds(allPlayers, distilledRatings);
     List<ScoredTeam> scoredTeams = new ArrayList<>();
     for (List<Player> teammates : combinations) {
       List<Player> team1 = new ArrayList<>(List.of(allPlayers.get(0)));
       team1.addAll(teammates);
+      if (!isTopTwoSeparated(team1, topTwo)) {
+        continue;
+      }
 
       Set<Integer> team1Ids = team1.stream().map(Player::getId).collect(Collectors.toSet());
       List<Player> team2 = allPlayers.stream()
@@ -488,12 +549,7 @@ public class JSkillsRatingService implements RatingService {
   List<Player> orderIsomorphTeam2(List<Player> _team1, List<Player> team2,
                                   Map<Integer, javafx.util.Pair<String, LeaderboardRating>> ratings) {
 
-    Comparator<Player> ratingComparator = Comparator.comparingDouble(
-        p -> {
-          LeaderboardRating r = ratings.get(p.getId()).getValue();
-          return r.getMean() - 3 * r.getDeviation();
-        }
-    );
+    Comparator<Player> ratingComparator = Comparator.comparingDouble(p -> getDisplayedRating(p, ratings));
 
     List<Player> team1 = _team1;
     if (team1.size() > team2.size()) {

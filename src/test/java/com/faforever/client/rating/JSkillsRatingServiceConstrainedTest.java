@@ -191,6 +191,100 @@ public class JSkillsRatingServiceConstrainedTest {
         indexOfId(order, 2) % 2 != indexOfId(order, 3) % 2, is(true));
   }
 
+  // --- The two highest rated players go to opposite teams, even where pairing them balances better. ---
+
+  /** On rating sums alone p1 and p2 belong together with p6: 4000 vs 5100, any other split is further apart. */
+  private List<Player> twoStarsWhoBalanceBestTogether() {
+    return new ArrayList<>(List.of(
+        player(1, 2000), player(2, 1900), player(3, 1800), player(4, 1700),
+        player(5, 1600), player(6, 100)));
+  }
+
+  private static boolean onOppositeTeams(List<Player> order, int a, int b) {
+    return indexOfId(order, a) % 2 != indexOfId(order, b) % 2;
+  }
+
+  @Test
+  public void topTwoAreSeparatedWithoutPins() {
+    autoBalance.setThreshold(0.0);
+    for (double scale : new double[]{0.0, 1e9}) {   // best split only; near-uniform random choice
+      autoBalance.setScale(scale);
+      for (int i = 0; i < 50; i++) {
+        List<Player> order = instance.balancePlayers(twoStarsWhoBalanceBestTogether(), ratings);
+        assertThat(order.size(), is(6));
+        assertThat(onOppositeTeams(order, 1, 2), is(true));
+      }
+    }
+  }
+
+  @Test
+  public void topTwoAreSeparatedForEveryRosterSizeAndHost() {
+    autoBalance.setThreshold(0.0);
+    autoBalance.setScale(0.0);
+    for (int size = 2; size <= 10; size++) {
+      for (int host = 1; host <= size; host++) {
+        List<Player> all = new ArrayList<>();
+        all.add(player(host, 2000 - 100 * host));
+        for (int id = 1; id <= size; id++) {
+          if (id != host) {
+            all.add(player(id, 2000 - 100 * id));
+          }
+        }
+        List<Player> order = instance.balancePlayers(all, ratings);
+        assertThat(order.size(), is(size));
+        assertThat(order.get(0).getId(), is(host));
+        assertThat(onOppositeTeams(order, 1, 2), is(true));
+      }
+    }
+  }
+
+  @Test
+  public void topTwoAreSeparatedAroundPins() {
+    List<Player> order = instance.balancePlayersConstrained(
+        twoStarsWhoBalanceBestTogether(), ratings, Map.of(1, 0), 1);
+
+    assertThat(onOppositeTeams(order, 1, 2), is(true));
+  }
+
+  @Test
+  public void hostPinsWinOverSeparatingTopTwo() {
+    List<Player> order = instance.balancePlayersConstrained(
+        twoStarsWhoBalanceBestTogether(), ratings, Map.of(1, 0, 2, 0), 1);
+
+    assertThat(order.size(), is(6));
+    assertThat(onOppositeTeams(order, 1, 2), is(false));
+  }
+
+  @Test
+  public void topTwoAreSeparatedAroundPreselectedPairs() {
+    // Pairs 1-3 and 2-4 can each be oriented either way; only half of the orientations separate 1 and 2.
+    List<Player> all = twoStarsWhoBalanceBestTogether();
+    com.faforever.client.game.Game game = gameOf(all, "p1");
+    JSkillsRatingService spy = org.mockito.Mockito.spy(instance);
+    org.mockito.Mockito.doReturn(ratings).when(spy)
+        .getDistilledPlayerRatings(org.mockito.ArgumentMatchers.anyList(),
+            org.mockito.ArgumentMatchers.anySet(), org.mockito.ArgumentMatchers.anySet(),
+            org.mockito.ArgumentMatchers.anyString());
+
+    List<Player> order = spy.getBalancedTeams(game, Map.of(), List.of(new int[]{1, 3}, new int[]{2, 4}));
+
+    assertThat(onOppositeTeams(order, 1, 3), is(true));
+    assertThat(onOppositeTeams(order, 2, 4), is(true));
+    assertThat(onOppositeTeams(order, 1, 2), is(true));
+  }
+
+  @Test
+  public void topTwoGoesByDisplayedRating() {
+    // p3 has the highest mean but is so uncertain that they display as 500.
+    List<Player> all = new ArrayList<>(List.of(
+        player(1, 1900), player(2, 1800), player(3, 2000), player(4, 1000)));
+    ratings.put(3, new Pair<>("global", LeaderboardRating.create(2000f, 500f)));
+
+    List<Player> order = instance.balancePlayersConstrained(all, ratings, Map.of(1, 0), 1);
+
+    assertThat(onOppositeTeams(order, 1, 2), is(true));
+  }
+
   // --- getDistilledPlayerRatings: which board is picked, and what an unrated player is worth ---
 
   private static Player bare(int id) {
