@@ -1,6 +1,7 @@
 package com.faforever.client;
 
 import ch.micheljung.fxwindow.FxStage;
+import ch.micheljung.fxwindow.MacStage;
 import com.faforever.client.config.ClientProperties;
 import com.faforever.client.fx.JavaFxUtil;
 import com.faforever.client.fx.PlatformService;
@@ -185,6 +186,13 @@ public class FafClientApplication extends Application {
   public void stop() throws Exception {
     applicationContext.close();
     super.stop();
+
+    if (com.sun.jna.Platform.isMac()) {
+      // Until the last thread has ended, macOS still shows the menus and sends messages such as "the application is
+      // being hidden". JavaFX has let go of the JVM by then and crashes on them, so it must no longer receive any.
+      MacStage.send(MacStage.application(), "setDelegate:", (Object) null);
+      MacStage.send(MacStage.application(), "setMainMenu:", (Object) null);
+    }
 
     Thread timeoutThread = new Thread(() -> {
       try {
