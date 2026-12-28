@@ -42,7 +42,7 @@
 
         <GridPane GridPane.rowIndex="1" GridPane.columnIndex="0" GridPane.columnSpan="2147483647" hgap="10.0" styleClass="create-game-root" vgap="10.0">
             <columnConstraints>
-                <ColumnConstraints hgrow="SOMETIMES" minWidth="10.0" prefWidth="125.0"/>
+                <ColumnConstraints hgrow="SOMETIMES" minWidth="175.0" prefWidth="175.0"/>
                 <ColumnConstraints hgrow="ALWAYS" minWidth="10.0" prefWidth="200.0"/>
                 <ColumnConstraints hgrow="SOMETIMES" minWidth="10.0" prefWidth="140.0"/>
                 <ColumnConstraints hgrow="SOMETIMES" minWidth="10.0" prefWidth="140.0"/>
@@ -55,7 +55,7 @@
               </rowConstraints>
             <children>
                 <CheckBox fx:id="onlyForFriendsCheckBox" minWidth="-Infinity" mnemonicParsing="false" text="%game.create.onlyFriends" GridPane.columnIndex="0" GridPane.rowIndex="0"/>
-                <PasswordField fx:id="passwordTextField" minWidth="180.0" promptText="%game.create.password" GridPane.columnIndex="0" GridPane.rowIndex="1"/>
+                <PasswordField fx:id="passwordTextField" promptText="%game.create.password" GridPane.columnIndex="0" GridPane.rowIndex="1"/>
                 <HBox spacing="6.0" GridPane.columnIndex="0" GridPane.rowIndex="2" GridPane.columnSpan="3">
                     <CheckBox fx:id="reservedSlotsCheckBox" mnemonicParsing="false" text="%reservedSlots.enable">
                         <tooltip>

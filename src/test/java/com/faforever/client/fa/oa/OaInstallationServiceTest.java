@@ -178,4 +178,13 @@ public class OaInstallationServiceTest {
     assertThat(Files.exists(exe.resolveSibling("languages").resolve("en.txt")), is(true));
     assertThat(OaInstallationService.findExecutable(target, "linux-x86_64").isPresent(), is(false));
   }
+
+  @Test
+  public void theProgramIsFoundInsideAMacApplication() throws IOException {
+    Path root = temp.newFolder("macos").toPath();
+    Path exe = root.resolve("Open Annihilation.app").resolve("Contents").resolve("MacOS").resolve("open-annihilation");
+    Files.createDirectories(exe.getParent());
+    Files.createFile(exe);
+    assertThat(OaInstallationService.findExecutable(root, "macos-universal").orElseThrow(), is(exe));
+  }
 }

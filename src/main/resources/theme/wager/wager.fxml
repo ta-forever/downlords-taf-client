@@ -83,9 +83,9 @@
                         <columns>
                             <TableColumn fx:id="posGameColumn" text="%wager.column.game"/>
                             <TableColumn fx:id="posStatusColumn" text="%wager.column.status"/>
-                            <TableColumn fx:id="posMarketColumn" minWidth="80.0" text="%wager.column.position"/>
+                            <TableColumn fx:id="posMarketColumn" text="%wager.column.position"/>
                             <TableColumn fx:id="posSharesColumn" text="%wager.column.shares"/>
-                            <TableColumn fx:id="posCostColumn" minWidth="85.0" text="%wager.column.cost"/>
+                            <TableColumn fx:id="posCostColumn" text="%wager.column.cost"/>
                             <TableColumn fx:id="posValueColumn" text="%wager.column.value"/>
                             <TableColumn fx:id="posPnlColumn" text="%wager.column.pnl"/>
                         </columns>
