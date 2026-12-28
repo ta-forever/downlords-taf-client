@@ -163,7 +163,10 @@ public class MapVaultController extends VaultEntityController<MapBean> {
   public void onUploadButtonClicked() {
     JavaFxUtil.runLater(() -> {
       FileChooser fileChooser = new FileChooser();
-      fileChooser.setInitialDirectory(preferencesService.getTotalAnnihilation(getSelectedTaModName()).getInstalledPath().toFile());
+      Path installedPath = preferencesService.getTotalAnnihilation(getSelectedTaModName()).getInstalledPath();
+      if (installedPath != null && Files.isDirectory(installedPath)) {
+        fileChooser.setInitialDirectory(installedPath.toFile());
+      }
       fileChooser.setTitle(i18n.get("mapVault.upload.chooseDirectory"));
       fileChooser.getExtensionFilters().addAll(new ExtensionFilter("TA Map Archives", "*.ufo"));
       File result = fileChooser.showOpenDialog(getRoot().getScene().getWindow());
