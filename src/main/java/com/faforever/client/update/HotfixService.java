@@ -66,6 +66,12 @@ public class HotfixService {
   private static final int HTTP_FOLLOW_LIMIT = 5;
 
   /**
+   * The official release this code is based on. The macOS build carries no version number, so that it never passes for
+   * an official one, but repairs of mod files still have to know how old it is. To be raised with the code.
+   */
+  static final String OFFICIAL_BASE_VERSION = "2026.11.30";
+
+  /**
    * Names of native binaries that {@link TotalAnnihilationService#resolveNativeBinary(String)}
    * will shadow with copies from {@link TotalAnnihilationService#getHotfixBinDir()}. Anything
    * with one of these names left behind by a previous hotfix run silently overrides the freshly
@@ -167,7 +173,8 @@ public class HotfixService {
     if (modTechnical == null) {
       return true;
     }
-    if (Version.isSnapshotBuild()) {
+    // Mod files are data of the game, not parts of this application: they are repaired on macOS too
+    if (Version.isSnapshotBuild() && !isMac()) {
       log.info("[hotfix] running snapshot build ({}); skipping mod-file hotfixes for {}",
           Version.getCurrentVersion(), modTechnical);
       return true;
@@ -264,7 +271,7 @@ public class HotfixService {
   }
 
   private boolean applyModFileHotfix(Hotfix h, String modTechnical) throws IOException {
-    HotfixPlatform p = pickPlatform(h);
+    HotfixPlatform p = pickModFilePlatform(h);
     if (p == null) {
       log.info("[hotfix:{}] no platform entry for current host OS, skipping", safeId(h));
       return true;
@@ -277,7 +284,7 @@ public class HotfixService {
       log.warn("[hotfix:{}] mod-file hotfix missing modTechnical", safeId(h));
       return true;
     }
-    String running = Version.getCurrentVersion();
+    String running = Version.isSnapshotBuild() ? OFFICIAL_BASE_VERSION : Version.getCurrentVersion();
     if (isObsolete(h, running) || !isApplicable(h, running)) {
       return true;
     }
@@ -288,7 +295,9 @@ public class HotfixService {
       log.debug("[hotfix:{}] mod {} not installed, skipping", h.getId(), modTechnical);
       return true;
     }
-    Path target = taPrefs.getInstalledPath().resolve(p.getTargetFile());
+    // Never outside the mod's folder, whatever the remote configuration says
+    Path modDir = taPrefs.getInstalledPath().toAbsolutePath().normalize();
+    Path target = safeResolve(modDir, p.getTargetFile());
     if (!Files.isRegularFile(target)) {
       log.debug("[hotfix:{}] {} missing in mod {}, skipping", h.getId(), p.getTargetFile(), modTechnical);
       return true;
@@ -382,6 +391,22 @@ public class HotfixService {
         log.warn("[hotfix:{}] failed to remove obsolete override {}: {}", h.getId(), overrideTarget, e.toString());
       }
     }
+  }
+
+  /**
+   * TAF writes no "mac" entry for mod files. The game files are Windows ones wherever they are played, and Mac players
+   * meet Windows players, so the Windows repair is the one that keeps them in step.
+   */
+  private HotfixPlatform pickModFilePlatform(Hotfix h) {
+    HotfixPlatform own = pickPlatform(h);
+    if (own != null || !isMac() || h.getPlatforms() == null) {
+      return own;
+    }
+    return h.getPlatforms().get("windows");
+  }
+
+  boolean isMac() {
+    return com.sun.jna.Platform.isMac();
   }
 
   /** Picks the per-host-OS platform sub-object, or null if none defined for this host. */

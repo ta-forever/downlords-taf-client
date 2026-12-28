@@ -242,6 +242,8 @@ compileTestJava {
   include '**/fa/relay/ice/IceAdapterImplTest.java'
   // macOS: calls the player back when a game is full or starts.
   include '**/fx/MacAttentionTest.java'
+  // TAF's repairs of mod files reach a macOS build.
+  include '**/update/HotfixServiceMacTest.java'
   // Open Annihilation engine support: policy, command lines, installer, launch-server protocol.
   include '**/fa/oa/**'
   // Library mods (OA Library games): discovery over temp folders and canned --list-content output, .oalaunch writer, commands.
