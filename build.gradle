@@ -195,6 +195,7 @@ compileTestJava {
   // Pins the redaction that keeps the API access token (argv --hashtoken and the
   // /set_hash_api_token console push) out of the world-readable client.log.
   include '**/util/LogRedactUtilTest.java'
+  include '**/util/ClientUserAgentTest.java'
   // Self-contained Ed25519 update-signature verifier test (no broken siblings in update/).
   include '**/update/UpdateSignatureVerifierTest.java'
   // Watch-in-browser live viewer: watch menu, viewer URL composition, local asset server (Contract A).
