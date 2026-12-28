@@ -46,6 +46,7 @@ import org.mockito.junit.MockitoJUnitRunner;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
@@ -716,5 +717,41 @@ public class WagerControllerTest extends AbstractPlainJavaFxTest {
 
     runOnFxThreadAndWait(() -> instance.sharesModeToggle.setSelected(true));
     assertThat(Double.parseDouble(instance.buySharesField.getText()), closeTo(10, 0.1));
+  }
+
+  /** On a PC whose decimal separator is a comma, the client must be able to read back what it filled in. */
+  @Test
+  public void switchingUnitWorksWithADecimalCommaLocale() {
+    withGermanLocale(() -> {
+      navigateToAndPickGame();
+      runOnFxThreadAndWait(() -> instance.buySharesField.setText("10"));
+      selectLpMode();
+      runOnFxThreadAndWait(() -> instance.sharesModeToggle.setSelected(true));
+
+      runOnFxThreadAndWait(() -> instance.buyButton.fire());
+      assertThat(capturedTradeShares(), closeTo(10, 0.1));
+    });
+  }
+
+  /** ...and what the player types the way they write numbers. */
+  @Test
+  public void typedDecimalCommaIsUnderstoodWhereItIsTheSeparator() {
+    withGermanLocale(() -> {
+      navigateToAndPickGame();
+      runOnFxThreadAndWait(() -> instance.buySharesField.setText("2,5"));
+
+      runOnFxThreadAndWait(() -> instance.buyButton.fire());
+      assertThat(capturedTradeShares(), closeTo(2.5, 1e-9));
+    });
+  }
+
+  private static void withGermanLocale(Runnable test) {
+    Locale original = Locale.getDefault();
+    Locale.setDefault(Locale.GERMANY);
+    try {
+      test.run();
+    } finally {
+      Locale.setDefault(original);
+    }
   }
 }

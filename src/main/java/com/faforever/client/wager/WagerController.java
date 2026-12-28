@@ -70,10 +70,12 @@ import org.springframework.beans.factory.config.ConfigurableBeanFactory;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
 
+import java.text.DecimalFormatSymbols;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 
@@ -1117,7 +1119,7 @@ public class WagerController extends AbstractViewController<Node> {
     } else {
       double shares = isBuy ? buySharesForLp(outcome, market, amount)
           : sellSharesForLp(outcome, market, amount);
-      field.setText(Double.isNaN(shares) ? "" : String.format("%.2f", shares));
+      field.setText(Double.isNaN(shares) ? "" : formatFieldShares(shares));
     }
   }
 
@@ -1160,7 +1162,7 @@ public class WagerController extends AbstractViewController<Node> {
       long proceeds = sellable > 0 ? sellProceeds(outcome, market, sellable) : 0;
       sharesField.setText(proceeds > 0 ? Long.toString(proceeds) : "0");
     } else {
-      sharesField.setText(sellable > 0 ? String.format("%.2f", sellable) : "0");
+      sharesField.setText(sellable > 0 ? formatFieldShares(sellable) : "0");
     }
   }
 
@@ -1212,7 +1214,16 @@ public class WagerController extends AbstractViewController<Node> {
     return cause.getClass().getSimpleName();
   }
 
+  /** A share count for an entry field: always with a dot, so {@link #parseDouble} can read it back. */
+  private static String formatFieldShares(double shares) {
+    return String.format(Locale.ROOT, "%.2f", shares);
+  }
+
+  /** Reads an entry field. A comma counts as the decimal separator only where the PC's locale says so. */
   private static double parseDouble(String text) {
+    if (text != null && DecimalFormatSymbols.getInstance().getDecimalSeparator() == ',') {
+      text = text.replace(',', '.');
+    }
     try {
       return text == null || text.isBlank() ? Double.NaN : Double.parseDouble(text.trim());
     } catch (NumberFormatException e) {
