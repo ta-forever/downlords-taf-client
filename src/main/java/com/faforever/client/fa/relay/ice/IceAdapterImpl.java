@@ -53,6 +53,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.TimeUnit;
 
 import static java.util.Arrays.asList;
 
@@ -64,6 +65,8 @@ public class IceAdapterImpl implements IceAdapter, InitializingBean, DisposableB
 
   private static final int CONNECTION_ATTEMPTS = 100;
   private static final int CONNECTION_ATTEMPT_DELAY_MILLIS = 200;
+  /** How long an adapter that was told to quit may take to exit before it is killed. It normally needs well under 1s. */
+  private static final long EXIT_GRACE_MILLIS = 5000;
 
   private static final Logger advancedLogger = LoggerFactory.getLogger("faf-ice-adapter-advanced");
 
@@ -76,7 +79,7 @@ public class IceAdapterImpl implements IceAdapter, InitializingBean, DisposableB
 
   private final IceAdapterApi iceAdapterProxy = newIceAdapterProxy();
   private CompletableFuture<Integer> iceAdapterClientFuture;
-  private Process process;
+  private volatile Process process;
   private LobbyMode lobbyInitMode;
   private JJsonPeer peer;
 
@@ -126,6 +129,9 @@ public class IceAdapterImpl implements IceAdapter, InitializingBean, DisposableB
   public void onIceAdapterStateChanged(IceAdapterStateChanged event) {
     switch (event.getNewState()) {
       case "Disconnected":
+        if (peer != null) {
+          killUnlessExited(process, EXIT_GRACE_MILLIS);
+        }
         iceAdapterProxy.quit();
         break;
     }
@@ -151,6 +157,10 @@ public class IceAdapterImpl implements IceAdapter, InitializingBean, DisposableB
 
   @Override
   public CompletableFuture<Integer> start(String playerAlias, int gameId) {
+    // Whatever adapter is left belongs to a game that is over. Forget it, so that only its own kill can reach it.
+    killUnlessExited(process, EXIT_GRACE_MILLIS);
+    process = null;
+
     iceAdapterClientFuture = new CompletableFuture<>();
     Thread thread = new Thread(() -> {
       String nativeDir = System.getProperty("nativeDir", "lib");
@@ -216,13 +226,14 @@ public class IceAdapterImpl implements IceAdapter, InitializingBean, DisposableB
         if (advancedIceLogEnabled) {
           advancedLogger.info("\n\n");
         }
-        process = processBuilder.start();
-        OsUtils.gobbleLines(process.getInputStream(), msg -> {
+        Process adapterProcess = processBuilder.start();
+        process = adapterProcess;
+        OsUtils.gobbleLines(adapterProcess.getInputStream(), msg -> {
           if (advancedIceLogEnabled) {
             advancedLogger.info(msg);
           }
         });
-        OsUtils.gobbleLines(process.getErrorStream(), msg -> {
+        OsUtils.gobbleLines(adapterProcess.getErrorStream(), msg -> {
           if (advancedIceLogEnabled) {
             advancedLogger.error(msg);
           }
@@ -260,7 +271,7 @@ public class IceAdapterImpl implements IceAdapter, InitializingBean, DisposableB
         iceAdapterClientFuture.complete(gpgPort);
 
         log.debug("[start] waiting for ICE adapter to terminate");
-        int exitCode = process.waitFor();
+        int exitCode = adapterProcess.waitFor();
         if (exitCode == 0) {
           log.info("[start] ICE adapter terminated normally");
         } else {
@@ -339,12 +350,49 @@ public class IceAdapterImpl implements IceAdapter, InitializingBean, DisposableB
 
   @Override
   public void destroy() {
-    stop();
+    Thread killer = stopAndKillUnlessExited();
+    try {
+      // The JVM is about to exit and would take the daemon thread with it
+      killer.join(EXIT_GRACE_MILLIS + 1000);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    }
   }
 
   public void stop() {
+    stopAndKillUnlessExited();
+  }
+
+  private Thread stopAndKillUnlessExited() {
+    // First, so that it happens even if the adapter hangs in a way that makes sending the quit fail
+    Thread killer = killUnlessExited(process, EXIT_GRACE_MILLIS);
     Optional.ofNullable(iceAdapterProxy).ifPresent(IceAdapterApi::quit);
     peer = null;
+    return killer;
+  }
+
+  /**
+   * Kills an adapter that does not exit by itself. An adapter can hang while closing its game session; it then lives on
+   * and keeps sending ICE offers to the players of the finished game, which makes them drop their connections to us in
+   * the next one.
+   */
+  static Thread killUnlessExited(Process adapterProcess, long graceMillis) {
+    Thread thread = new Thread(() -> {
+      if (adapterProcess == null) {
+        return;
+      }
+      try {
+        if (!adapterProcess.waitFor(graceMillis, TimeUnit.MILLISECONDS)) {
+          log.warn("ICE adapter (pid {}) did not exit within {} ms, killing it", adapterProcess.pid(), graceMillis);
+          adapterProcess.destroyForcibly();
+        }
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+      }
+    }, "ice-adapter-killer");
+    thread.setDaemon(true);
+    thread.start();
+    return thread;
   }
 
   @Subscribe

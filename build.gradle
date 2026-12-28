@@ -237,6 +237,8 @@ compileTestJava {
   // Pins that a dropped connection keeps the channel tab (and its message history) open:
   // clearing the user list removes us too, which read as us leaving the channel.
   include '**/chat/ChatControllerTest.java'
+  // Pins that an ICE adapter that ignores quit is killed: a leftover one breaks the next game's connections.
+  include '**/fa/relay/ice/IceAdapterImplTest.java'
   // Open Annihilation engine support: policy, command lines, installer, launch-server protocol.
   include '**/fa/oa/**'
   // Library mods (OA Library games): discovery over temp folders and canned --list-content output, .oalaunch writer, commands.
