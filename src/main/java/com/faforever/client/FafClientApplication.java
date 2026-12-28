@@ -16,6 +16,7 @@ import com.faforever.client.preferences.PreferencesService;
 import com.faforever.client.theme.UiService;
 import com.faforever.client.ui.StageHolder;
 import com.faforever.client.ui.taskbar.WindowsTaskbarProgressUpdater;
+import com.faforever.client.update.MacAppUpdater;
 import com.faforever.client.util.WindowsUtil;
 import com.github.nocatch.NoCatch.NoCatchRunnable;
 import javafx.application.Application;
@@ -162,6 +163,7 @@ public class FafClientApplication extends Application {
     MainController controller = uiService.loadFxml("theme/main.fxml");
     controller.setFxStage(fxStage);
     controller.display();
+    MacAppUpdater.confirmStartup();
   }
 
   private void closeMainWindow(WindowEvent event) {
