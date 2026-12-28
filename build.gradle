@@ -437,6 +437,11 @@ def uidPlatform = ""
 def gpgnetPlatforms = []
 def tafPlatform = ""
 
+def isMac = javafxPlatform.contains("mac")
+def uidVersion = isMac ? faf_uid_version_mac : faf_uid_version
+def gpgnetVersion = isMac ? gpgnet4ta_version_mac : gpgnet4ta_version
+def toolboxVersion = isMac ? taftoolbox_version_mac : taftoolbox_version
+
 if (javafxPlatform.contains("linux")) {
   uidPlatform = "linux64"
   gpgnetPlatforms = ["ubuntu-focal-x64", "win-x86"]
@@ -449,9 +454,12 @@ if (javafxPlatform.contains("linux")) {
   uidPlatform = "win64"
   gpgnetPlatforms = ["win-x86"]
   tafPlatform = "win-x86"
+} else if (javafxPlatform.contains("mac") && javafxPlatform.contains("aarch64")) {
+  uidPlatform = "macos-arm64"
+  gpgnetPlatforms = ["macos-arm64"]
+  tafPlatform = "macos-arm64"
 } else if (javafxPlatform.contains("mac")) {
-  // No macOS release of faf-uid, gpgnet4ta or taftoolbox exists yet. The client builds without them;
-  // binaries built from source go in build/resources/native.
+  // faf-uid, gpgnet4ta and taftoolbox are not released for Intel Macs. The client builds without them
   uidPlatform = null
   tafPlatform = null
 } else {
@@ -460,7 +468,7 @@ if (javafxPlatform.contains("linux")) {
 
 task downloadFafUid(type: Download) {
   group "native dependencies"
-  src "https://github.com/ta-forever/uid/releases/download/${faf_uid_version}/faf-uid-${uidPlatform}.zip"
+  src "https://github.com/ta-forever/uid/releases/download/${uidVersion}/faf-uid-${uidPlatform}.zip"
   dest file("${buildDir}/resources/faf-uid-${uidPlatform}.zip")
   onlyIfNewer true
 }
@@ -470,7 +478,7 @@ task extractFafUid(type: Copy, dependsOn: [downloadFafUid]) {
   from zipTree("${buildDir}/resources/faf-uid-${uidPlatform}.zip")
   into file("${buildDir}/resources/native")
   doLast {
-    if (uidPlatform.contains("linux")) {
+    if (uidPlatform.contains("linux") || uidPlatform.contains("macos")) {
       file("${buildDir}/resources/native/faf-uid").setExecutable(true, false)
     }
   }
@@ -485,7 +493,7 @@ gpgnetPlatforms.each { platform ->
   tasks.register(downloadTaskName, Download) {
     group = "native dependencies"
     // src "https://github.com/ta-forever/gpgnet4ta/releases/download/${gpgnet4ta_version}/gpgnet4ta-${platform}.${ext}"
-    src "https://content.taforever.com/gpgnet4ta/${gpgnet4ta_version}/gpgnet4ta-${platform}.${ext}"
+    src "https://content.taforever.com/gpgnet4ta/${gpgnetVersion}/gpgnet4ta-${platform}.${ext}"
     dest file(archivePath)
     onlyIfNewer true
   }
@@ -502,7 +510,7 @@ gpgnetPlatforms.each { platform ->
 task downloadTafToolbox(type: Download) {
   group "native dependencies"
   def ext = tafPlatform?.contains("win") ? "zip" : "tar.gz"
-  src "https://github.com/ta-forever/taftoolbox/releases/download/${taftoolbox_version}/taftoolbox-${tafPlatform}.${ext}"
+  src "https://github.com/ta-forever/taftoolbox/releases/download/${toolboxVersion}/taftoolbox-${tafPlatform}.${ext}"
   dest file("${buildDir}/resources/taftoolbox-${tafPlatform}.${ext}")
   onlyIfNewer true
 }
