@@ -523,9 +523,9 @@ repositories {
   maven { url "https://jitpack.io" }
   maven { url 'https://maven.ej-technologies.com/repository' }
   // JitPack lost the build for FAForever/faf-java-commons commit c1db3577 (HTTP 404).
-  // We host the rescued JARs ourselves; layout: <baseUrl>/<group>/<module>-<rev>.jar
+  // The rescued JARs are kept in this repo; layout: libs/<group>/<module>-<rev>.jar
   ivy {
-    url 'https://sjc1.vultrobjects.com/deps/'
+    url = uri("$rootDir/libs")
     patternLayout {
       artifact '[organization]/[module]-[revision].[ext]'
     }
