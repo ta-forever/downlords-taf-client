@@ -35,6 +35,11 @@ public class SimpleHttpFeaturedModUpdater implements FeaturedModUpdater {
   }
 
   @Override
+  public CompletableFuture<Boolean> forceUpdateMod(FeaturedMod featuredMod, @Nullable String version) {
+    return updateMod(featuredMod, version).thenApply(installedVersion -> true);
+  }
+
+  @Override
   public boolean canUpdate(FeaturedMod featuredMod) {
     return true;
   }

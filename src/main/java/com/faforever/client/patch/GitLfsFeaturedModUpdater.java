@@ -59,6 +59,23 @@ public class GitLfsFeaturedModUpdater implements FeaturedModUpdater {
    */
   @Override
   public CompletableFuture<String> updateMod(FeaturedMod featuredMod, @Nullable String version) {
+    return updateMod(featuredMod, version, false).thenApply(UpdateResult::head);
+  }
+
+  @Override
+  public CompletableFuture<Boolean> forceUpdateMod(FeaturedMod featuredMod, @Nullable String version) {
+    return updateMod(featuredMod, version, true).thenApply(UpdateResult::updated);
+  }
+
+  /**
+   * @param head commit or branch that is checked out afterwards, null if that is not known
+   * @param updated whether the git operation ran to completion
+   */
+  private record UpdateResult(@Nullable String head, boolean updated) {
+  }
+
+  /** @param force the user asked for this very update: ignore the auto-update preference and always ask the server */
+  private CompletableFuture<UpdateResult> updateMod(FeaturedMod featuredMod, @Nullable String version, boolean force) {
     TotalAnnihilationPrefs taPrefs = preferencesService.getTotalAnnihilation(featuredMod.getTechnicalName());
     Path deployPath = taPrefs.getInstalledPath();
     String repoUrl = featuredMod.getGitUrl();
@@ -69,7 +86,7 @@ public class GitLfsFeaturedModUpdater implements FeaturedModUpdater {
 
     Git _git = null;
     boolean _hasUncommittedChanges = false;
-    if (taPrefs.getAutoUpdateEnable() != AskAlwaysOrNever.NEVER) {
+    if (force || taPrefs.getAutoUpdateEnable() != AskAlwaysOrNever.NEVER) {
       try {
         _git = Git.open(deployPath.toFile());
         _git.getRepository().getConfig().setString("remote", "origin", "url", repoUrl);
@@ -94,15 +111,13 @@ public class GitLfsFeaturedModUpdater implements FeaturedModUpdater {
       }
       catch (IOException e) {
         log.info("[updateMod] Exception in git.getRepository().getBranch(): {}", e.getMessage());
-        CompletableFuture<String> future = CompletableFuture.completedFuture(null);
-        future.completeExceptionally(e);
-        return future;
+        return CompletableFuture.completedFuture(new UpdateResult(null, false));
       }
     } else if (featuredMod.getGitBranch() != null) {
       _gitCommit = featuredMod.getGitBranch();
     } else {
       log.info("[updateMod] unable to determine which branch to checkout because both 'version' and 'featuredMod.getGitBranch()' are null");
-      return CompletableFuture.completedFuture(null);
+      return CompletableFuture.completedFuture(new UpdateResult(null, false));
     }
     String gitCommit = _gitCommit;
 
@@ -110,9 +125,9 @@ public class GitLfsFeaturedModUpdater implements FeaturedModUpdater {
       if (git != null) {
         if (git.getRepository().getBranch().equals(gitCommit) ||
             git.getRepository().resolve(Constants.HEAD) != null && git.getRepository().resolve(Constants.HEAD).getName().equals(gitCommit)) {
-          if (version != null && isVersionAlreadyPulled(version)) {
+          if (!force && version != null && isVersionAlreadyPulled(version)) {
             log.info("[updateMod] no need to update because correct branch is checked out already and upstream branch has already been checked this session");
-            return CompletableFuture.completedFuture(null);
+            return CompletableFuture.completedFuture(new UpdateResult(null, false));
           }
         }
       }
@@ -122,14 +137,15 @@ public class GitLfsFeaturedModUpdater implements FeaturedModUpdater {
 
     final boolean[] okToUpdate = {true};
     final boolean[] okToReset = {true};
-    return promptOkToUpdate(featuredMod)
+    final boolean[] updated = {false};
+    return (force ? CompletableFuture.completedFuture(true) : promptOkToUpdate(featuredMod))
         .thenApply(ok -> {
           okToUpdate[0] = ok;
           return null;
         })
         .thenCompose((aVoid) -> {
           if (okToUpdate[0] && hasUncommittedChanges) {
-            return promptOkToReset(deployPath);
+            return promptOkToReset(deployPath, force);
           } else {
             return CompletableFuture.completedFuture(false);
           }
@@ -140,10 +156,11 @@ public class GitLfsFeaturedModUpdater implements FeaturedModUpdater {
         })
         .thenCompose((aVoid) -> {
           if (!okToUpdate[0] || hasUncommittedChanges && !okToReset[0]) {
-            return CompletableFuture.completedFuture(null);
+            return CompletableFuture.<Void>completedFuture(null);
           }
-          else if (git == null) {
-            return taskService.submitTask(new GitCloneTask()
+          CompletableFuture<Void> update;
+          if (git == null) {
+            update = taskService.submitTask(new GitCloneTask()
                 .setRemoteUrl(repoUrl)
                 .setLocal(deployPath.toFile())
                 .setBranchName(gitCommit)
@@ -151,8 +168,9 @@ public class GitLfsFeaturedModUpdater implements FeaturedModUpdater {
             ).getFuture();
           }
           else {
-            return doUpdate(git, gitCommit, hasUncommittedChanges, featuredMod, version);
+            update = doUpdate(git, gitCommit, hasUncommittedChanges, featuredMod, version, force);
           }
+          return update.thenRun(() -> updated[0] = true);
         })
         .exceptionally((throwable) -> {
           notificationService.addImmediateErrorNotification(throwable, "error.game.cannotUpdate",
@@ -164,7 +182,7 @@ public class GitLfsFeaturedModUpdater implements FeaturedModUpdater {
           if (git != null) {
             git.close();
           }
-          return head;
+          return new UpdateResult(head, updated[0]);
         });
   }
 
@@ -231,7 +249,7 @@ public class GitLfsFeaturedModUpdater implements FeaturedModUpdater {
   }
 
   private CompletableFuture<Void> doUpdate(Git git, String gitCommit, boolean hasUncommitedChanges,
-                                           FeaturedMod featuredMod, String version) {
+                                           FeaturedMod featuredMod, String version, boolean force) {
     try {
       if (hasUncommitedChanges) {
         // unfortunately files like TA.ini contain both options that should be under version control
@@ -260,7 +278,7 @@ public class GitLfsFeaturedModUpdater implements FeaturedModUpdater {
       CompletableFuture<Void> future;
       if (git.getRepository().getBranch().equals(gitCommit) ||
           git.getRepository().resolve(Constants.HEAD) != null && git.getRepository().resolve(Constants.HEAD).getName().equals(gitCommit)) {
-        if (version == null || !versionAlreadyPulled) {
+        if (force || version == null || !versionAlreadyPulled) {
           // version == null is a proactive request to check for updates
           log.info("[doUpdate] checking for branch updates. version={}, gitCommit={}", version, gitCommit);
           future = taskService.submitTask(new GitUpdateTask().setGit(git)
@@ -306,9 +324,8 @@ public class GitLfsFeaturedModUpdater implements FeaturedModUpdater {
       return future;
 
     } catch (GitAPIException | IOException e) {
-      notificationService.addImmediateErrorNotification(e, "error.game.cannotUpdate",
-          featuredMod.getDisplayName(), version);
-      return CompletableFuture.completedFuture(null);
+      // reported by the caller, like any other failed update
+      return CompletableFuture.failedFuture(e);
     }
   }
 
@@ -365,18 +382,22 @@ public class GitLfsFeaturedModUpdater implements FeaturedModUpdater {
   }
 
   private final CompletableFuture<Boolean> promptOkToResetFuture = new CompletableFuture<>();
-  private CompletableFuture<Boolean> promptOkToReset(Path folder) {
+  /**
+   * @param askAgain ask even if the user chose "never" or has already answered this session: they have just requested
+   *                 the update, and it would otherwise silently not happen
+   */
+  private CompletableFuture<Boolean> promptOkToReset(Path folder, boolean askAgain) {
     if (preferencesService.getPreferences().getFeaturedModRevertOption() == AskAlwaysOrNever.ALWAYS) {
       return CompletableFuture.completedFuture(true);
     }
-    else if (preferencesService.getPreferences().getFeaturedModRevertOption() == AskAlwaysOrNever.NEVER) {
+    else if (!askAgain && preferencesService.getPreferences().getFeaturedModRevertOption() == AskAlwaysOrNever.NEVER) {
       return CompletableFuture.completedFuture(false);
     }
 
-    if (promptOkToResetFuture.isDone()) {
-      return promptOkToResetFuture;
+    CompletableFuture<Boolean> future = askAgain ? new CompletableFuture<>() : promptOkToResetFuture;
+    if (future.isDone()) {
+      return future;
     }
-    CompletableFuture<Boolean> future = promptOkToResetFuture;
 
     List<Action> actions = List.of(
         new Action(i18n.get("yesOnce"), Action.Type.OK_DONE, (a) -> future.complete(true)),
@@ -392,10 +413,16 @@ public class GitLfsFeaturedModUpdater implements FeaturedModUpdater {
         new Action(i18n.get("menu.revealModFolder"), Action.Type.OK_STAY, (a) ->
             this.platformService.reveal(folder)));
 
-    notificationService.addNotification(new ImmediateNotification(
+    ImmediateNotification notification = new ImmediateNotification(
         i18n.get("checkoutFeaturedMod.localChanges.title"),
         i18n.get("checkoutFeaturedMod.localChanges.text"),
-        Severity.INFO, actions));
+        Severity.INFO, actions);
+    if (askAgain) {
+      // dismissed without an answer, the requested update would stay pending forever
+      notification.setOverlayClose(false);
+      notification.setHideOnEscape(false);
+    }
+    notificationService.addNotification(notification);
 
     return future;
   }

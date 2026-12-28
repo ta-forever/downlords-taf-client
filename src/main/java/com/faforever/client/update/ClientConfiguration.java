@@ -24,6 +24,21 @@ public class ClientConfiguration {
   Boolean repairAsymmetricAlliances;
   List<Hotfix> hotfixes;
   OpenAnnihilation openAnnihilation;
+  /** Shown above the games in the Play tab, in this order. Absent = none. */
+  List<Announcement> announcements;
+
+  /** News listed among the games: a new version of a mod is out, a major tournament is coming up etc. */
+  @Data
+  public static class Announcement {
+    /** The featured mod this is about, by its technical name, eg "taesc". Absent = not about a particular mod. */
+    String modTechnical;
+    /** Required. */
+    String title;
+    /** Free plain text, "\n" for line breaks. Optional. */
+    String text;
+    /** Whether to offer the button that updates the mod. Absent = yes, if there is a mod. */
+    Boolean updateButton;
+  }
 
   /**
    * Open Annihilation as an alternative engine (OPEN_ANNIHILATION_INTEGRATION.md §7). The pinned

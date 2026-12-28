@@ -4,6 +4,7 @@ import com.faforever.client.fx.PlatformService;
 import com.faforever.client.git.GitUpdateTask;
 import com.faforever.client.i18n.I18n;
 import com.faforever.client.mod.FeaturedMod;
+import com.faforever.client.notification.ImmediateNotification;
 import com.faforever.client.notification.NotificationService;
 import com.faforever.client.preferences.AskAlwaysOrNever;
 import com.faforever.client.preferences.Preferences;
@@ -18,16 +19,25 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+import org.mockito.ArgumentCaptor;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Random;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -42,6 +52,9 @@ public class GitLfsFeaturedModUpdaterTest {
   private Path exe;
   private byte[] releasedExe;
   private String branch;
+  private final Preferences preferences = mock(Preferences.class);
+  private final TaskService taskService = mock(TaskService.class);
+  private TotalAnnihilationPrefs taPrefs;
 
   @Before
   public void setUp() throws Exception {
@@ -70,15 +83,14 @@ public class GitLfsFeaturedModUpdaterTest {
       FilterCommandRegistry.unregister(command);
     }
 
-    Preferences preferences = mock(Preferences.class);
     when(preferences.getFeaturedModRevertOption()).thenReturn(AskAlwaysOrNever.ALWAYS);
+    taPrefs = new TotalAnnihilationPrefs("taesc", exe, "", AskAlwaysOrNever.ALWAYS);
     PreferencesService preferencesService = mock(PreferencesService.class);
     when(preferencesService.getPreferences()).thenReturn(preferences);
     when(preferencesService.getCacheDirectory()).thenReturn(folder.newFolder("cache").toPath());
     when(preferencesService.getTotalAnnihilation("taesc"))
-        .thenReturn(new TotalAnnihilationPrefs("taesc", exe, "", AskAlwaysOrNever.ALWAYS));
+        .thenReturn(taPrefs);
 
-    TaskService taskService = mock(TaskService.class);
     when(taskService.submitTask(any(GitUpdateTask.class))).thenAnswer(invocation -> {
       GitUpdateTask task = invocation.getArgument(0);
       task.getFuture().complete(null);
@@ -100,5 +112,57 @@ public class GitLfsFeaturedModUpdaterTest {
 
     assertArrayEquals(releasedExe, Files.readAllBytes(exe));
     verifyNoInteractions(notificationService);
+  }
+
+  @Test
+  public void forcedUpdateIgnoresAutoUpdatePreference() throws Exception {
+    taPrefs.setAutoUpdateEnable(AskAlwaysOrNever.NEVER);
+
+    assertTrue(instance.forceUpdateMod(featuredMod, branch).get(30, TimeUnit.SECONDS));
+
+    verify(taskService).submitTask(any(GitUpdateTask.class));
+    assertEquals(AskAlwaysOrNever.NEVER, taPrefs.getAutoUpdateEnable());
+    verifyNoInteractions(notificationService);
+  }
+
+  @Test
+  public void forcedUpdateChecksServerEvenIfAlreadyCheckedThisSession() throws Exception {
+    instance.updateMod(featuredMod, branch).get(30, TimeUnit.SECONDS);
+    instance.updateMod(featuredMod, branch).get(30, TimeUnit.SECONDS);
+    verify(taskService, times(1)).submitTask(any(GitUpdateTask.class));
+
+    assertTrue(instance.forceUpdateMod(featuredMod, branch).get(30, TimeUnit.SECONDS));
+
+    verify(taskService, times(2)).submitTask(any(GitUpdateTask.class));
+  }
+
+  @Test
+  public void forcedUpdateAsksBeforeOverwritingLocalChanges() throws Exception {
+    when(preferences.getFeaturedModRevertOption()).thenReturn(AskAlwaysOrNever.NEVER);
+    byte[] changed = {'m', 'i', 'n', 'e'};
+    Files.write(exe, changed);
+
+    CompletableFuture<Boolean> update = instance.forceUpdateMod(featuredMod, branch);
+
+    ArgumentCaptor<ImmediateNotification> prompt = ArgumentCaptor.forClass(ImmediateNotification.class);
+    verify(notificationService).addNotification(prompt.capture());
+    assertFalse(update.isDone());
+    prompt.getValue().getActions().get(1).call(null); // no
+    assertFalse(update.get(30, TimeUnit.SECONDS));
+    assertArrayEquals(changed, Files.readAllBytes(exe));
+    verify(taskService, never()).submitTask(any(GitUpdateTask.class));
+  }
+
+  @Test
+  public void failedForcedUpdateIsReportedOnceAndNotCalledASuccess() throws Exception {
+    doAnswer(invocation -> {
+      GitUpdateTask task = invocation.getArgument(0);
+      task.getFuture().completeExceptionally(new IllegalStateException("test"));
+      return task;
+    }).when(taskService).submitTask(any(GitUpdateTask.class));
+
+    assertFalse(instance.forceUpdateMod(featuredMod, branch).get(30, TimeUnit.SECONDS));
+
+    verify(notificationService, times(1)).addImmediateErrorNotification(any(), any(), any(), any());
   }
 }

@@ -11,6 +11,8 @@ import com.faforever.client.game.CustomGamesController;
 import com.faforever.client.game.Game;
 import com.faforever.client.game.GameDetailController;
 import com.faforever.client.game.GameService;
+import com.faforever.client.game.ModAnnouncement;
+import com.faforever.client.game.ModAnnouncementController;
 import com.faforever.client.i18n.I18n;
 import com.faforever.client.main.event.NavigateEvent;
 import com.faforever.client.preferences.PreferencesService;
@@ -61,6 +63,7 @@ public class PlayController extends AbstractViewController<Node> implements Disp
   private ChatController mainChatController;
   private MatchmakingChatController gameChatController;
   private GameDetailController gameDetailController;
+  private ModAnnouncementController modAnnouncementController;
   private GamePopoutController gamePopoutController;
 
   public PlayController(GameService gameService, UiService uiService, EventBus eventBus,
@@ -177,6 +180,15 @@ public class PlayController extends AbstractViewController<Node> implements Disp
 
   private void setFocusedGame(Game game) {
     gameDetailContainer.setVisible(game != null);
+    if (game instanceof ModAnnouncement announcement) {
+      if (modAnnouncementController == null) {
+        modAnnouncementController = uiService.loadFxml("theme/play/mod_announcement_detail.fxml");
+      }
+      modAnnouncementController.setAnnouncement(announcement);
+      gameDetailContainer.setContent(modAnnouncementController.getRoot());
+      return;
+    }
+    gameDetailContainer.setContent(gameDetailController.getRoot());
     gameDetailController.setGame(game);
   }
 

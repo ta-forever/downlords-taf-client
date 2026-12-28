@@ -79,7 +79,8 @@ public class GamesTilesContainerController implements Controller<Node> {
   }
 
   private void sortNodes() {
-    ObservableList<Node> sortedChildren = tiledFlowPane.getChildren().sorted(appliedComparator);
+    ObservableList<Node> sortedChildren = tiledFlowPane.getChildren().sorted(appliedComparator == null ? null
+        : ModAnnouncement.announcementsFirst(node -> (Game) node.getUserData(), appliedComparator));
 
     // current game is always first
     Game currentGame = gameService.getCurrentGame();
@@ -134,9 +135,12 @@ public class GamesTilesContainerController implements Controller<Node> {
   }
 
   private void selectFirstGame() {
-    ObservableList<Node> cards = tiledFlowPane.getChildren();
-    if (!cards.isEmpty() && onSelectedListener != null) {
-      onSelectedListener.accept((Game) cards.get(0).getUserData());
+    if (onSelectedListener != null) {
+      tiledFlowPane.getChildren().stream()
+          .map(card -> (Game) card.getUserData())
+          .filter(game -> !(game instanceof ModAnnouncement))
+          .findFirst()
+          .ifPresent(onSelectedListener);
     }
   }
 
@@ -156,6 +160,10 @@ public class GamesTilesContainerController implements Controller<Node> {
   }
 
   private void addGameCard(Game game) {
+    if (game instanceof ModAnnouncement announcement) {
+      addAnnouncementCard(announcement);
+      return;
+    }
     GameTileController gameTileController = uiService.loadFxml("theme/play/game_card.fxml");
     gameTileController.setGame(game);
     gameTileController.setOnSelectedListener(selection -> onSelectedListener.accept(selection));
@@ -172,6 +180,15 @@ public class GamesTilesContainerController implements Controller<Node> {
       }
     });
     Tooltip.install(root, tooltip);
+  }
+
+  /** Announcements stay for the whole session, so there is no counterpart that removes the card. */
+  private void addAnnouncementCard(ModAnnouncement announcement) {
+    ModAnnouncementController controller = uiService.loadFxml("theme/play/mod_announcement_card.fxml");
+    controller.setAnnouncement(announcement);
+    controller.setOnSelectedListener(selection -> onSelectedListener.accept(selection));
+    controller.getRoot().setUserData(announcement);
+    tiledFlowPane.getChildren().add(controller.getRoot());
   }
 
   private void removeGameCard(Game game) {

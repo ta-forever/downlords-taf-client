@@ -59,6 +59,7 @@ public class CustomGamesController extends AbstractViewController<Node> {
   private final FafService fafService;
   private final EventBus eventBus;
   private final I18n i18n;
+  private final ModAnnouncementService modAnnouncementService;
 
   private GamesTableController gamesTableController;
 
@@ -73,6 +74,8 @@ public class CustomGamesController extends AbstractViewController<Node> {
 
   @VisibleForTesting
   FilteredList<Game> filteredItems;
+  /** Mod announcements followed by {@link #filteredItems}. The views only listen to it weakly, so it has to live here. */
+  private ObservableList<Game> listedItems;
 
   public CheckBox showPasswordProtectedGamesCheckBox;
   private final ChangeListener<Boolean> filterConditionsChangedListener = (observable, oldValue, newValue) -> updateFilteredItems();
@@ -93,13 +96,14 @@ public class CustomGamesController extends AbstractViewController<Node> {
   }
 
   public CustomGamesController(UiService uiService, GameService gameService, PreferencesService preferencesService, FafService fafService,
-                               EventBus eventBus, I18n i18n) {
+                               EventBus eventBus, I18n i18n, ModAnnouncementService modAnnouncementService) {
     this.uiService = uiService;
     this.gameService = gameService;
     this.preferencesService = preferencesService;
     this.fafService = fafService;
     this.eventBus = eventBus;
     this.i18n = i18n;
+    this.modAnnouncementService = modAnnouncementService;
   }
 
   public void setCreateGameDialogRoot(StackPane root) {
@@ -136,6 +140,7 @@ public class CustomGamesController extends AbstractViewController<Node> {
 
     ObservableList<Game> games = gameService.getGames();
     filteredItems = new FilteredList<>(games, getGamePredicate());
+    listedItems = new PrependedList<>(modAnnouncementService.getAnnouncements(), filteredItems);
     updateFilteredItems();
 
     JavaFxUtil.addListener(preferencesService.getPreferences().showPasswordProtectedGamesProperty(), new WeakChangeListener<>(filterConditionsChangedListener));
@@ -285,7 +290,7 @@ public class CustomGamesController extends AbstractViewController<Node> {
     if (gamesTableController == null) {
       gamesTableController = uiService.loadFxml("theme/play/games_table.fxml");
       gamesTableController.setOnSelectedListener(this.onSelectedListener);
-      gamesTableController.initializeGameTable(filteredItems);
+      gamesTableController.initializeGameTable(listedItems);
       Node root = gamesTableController.getRoot();
       populateContainer(root);
     }
@@ -309,7 +314,7 @@ public class CustomGamesController extends AbstractViewController<Node> {
       Node root = gamesTilesContainerController.getRoot();
       populateContainer(root);
       gamesTilesContainerController.setOnSelectedListener(this.onSelectedListener);
-      gamesTilesContainerController.createTiledFlowPane(filteredItems, chooseSortingTypeChoiceBox);
+      gamesTilesContainerController.createTiledFlowPane(listedItems, chooseSortingTypeChoiceBox);
     }
     else {
       gameViewContainer.getChildren().setAll(gamesTilesContainerController.getRoot());

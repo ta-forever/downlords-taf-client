@@ -237,6 +237,9 @@ compileTestJava {
   include '**/library/**'
   // Which games the custom games list shows (Library mod games have no map archive).
   include '**/game/CustomGamesListingTest.java'
+  // Mod announcements from dfc-config: listed first in table and tiles, forced mod update.
+  include '**/game/ModAnnouncement*Test.java'
+  include '**/game/PrependedListTest.java'
   include '**/game/StagingConsoleCommandsTest.java'
   include '**/game/StagingUpdateRatingTypeTest.java'
   // Install dialog: the Open Annihilation engine section is shown only when the server offers it for the mod.

@@ -1901,6 +1901,29 @@
   -fx-font-size: 1.2em;
 }
 
+/* A mod announcement listed among the games: same card, marked so it isn't taken for a game. */
+.mod-announcement-card {
+  -fx-border-color: -fx-accent;
+}
+
+/* A read-only text area that looks like a label, but whose text can be selected and copied. */
+.selectable-text,
+.selectable-text:focused,
+.selectable-text .scroll-pane,
+.selectable-text .scroll-pane .viewport,
+.selectable-text .content,
+.selectable-text:focused .content {
+  -fx-background-color: transparent;
+  -fx-background-insets: 0;
+  -fx-border-width: 0;
+  -fx-padding: 0;
+}
+
+.selectable-text {
+  -fx-text-fill: -fx-text-background-color;
+  -fx-cursor: text;
+}
+
 /* Highlight a game-card title that mentions the current player.
    Applied by GameTileController whenever the title substring-matches
    the user's login (typical case: tournament titles like

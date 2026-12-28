@@ -22,6 +22,11 @@ public class MockFeaturedModUpdater implements FeaturedModUpdater {
   }
 
   @Override
+  public CompletableFuture<Boolean> forceUpdateMod(FeaturedMod featuredMod, @Nullable String version) {
+    return CompletableFuture.completedFuture(true);
+  }
+
+  @Override
   public boolean canUpdate(FeaturedMod featuredMod) {
     return true;
   }

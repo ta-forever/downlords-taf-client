@@ -28,6 +28,13 @@ public interface GameUpdater {
   CompletableFuture<String> update(FeaturedMod featuredMod, String version);
 
   /**
+   * Updates a mod to its current release because the user asked for it, regardless of the auto-update preference.
+   *
+   * @return whether the update ran to completion; {@code false} if the user declined or it failed (already reported)
+   */
+  CompletableFuture<Boolean> forceUpdate(FeaturedMod featuredMod);
+
+  /**
    * @brief check server for updates to the currently-checked-out version.  Updates aren't excpected very often
    * so we don't want to check on every host/join/watch.  Better to check like maybe once per session
    */

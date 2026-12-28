@@ -120,7 +120,13 @@ public class GamesTableController implements Controller<Node> {
     });
 
     SortedList<Game> sortedList = new SortedList<>(games);
-    sortedList.comparatorProperty().bind(gamesTable.comparatorProperty());
+    // Unsorted, the announcements already come first
+    sortedList.comparatorProperty().bind(Bindings.createObjectBinding(
+        () -> gamesTable.getComparator() == null ? null
+            : ModAnnouncement.announcementsFirst(Function.identity(), gamesTable.getComparator()),
+        gamesTable.comparatorProperty()));
+    // The default policy insists on the table's own comparator; here the binding above has already done the sorting
+    gamesTable.setSortPolicy(table -> true);
     gamesTable.setPlaceholder(new Label(i18n.get("games.noGamesAvailable")));
     gamesTable.setRowFactory(param1 -> gamesRowFactory());
     gamesTable.setItems(sortedList);
@@ -184,12 +190,15 @@ public class GamesTableController implements Controller<Node> {
       }
     });
     playersColumn.setCellValueFactory(param -> Bindings.createObjectBinding(
-        () -> new PlayerFill(param.getValue().getNumPlayers(), param.getValue().getMaxPlayers()),
+        () -> param.getValue() instanceof ModAnnouncement ? null : new PlayerFill(param.getValue().getNumPlayers(), param.getValue().getMaxPlayers()),
         param.getValue().numPlayersProperty(), param.getValue().maxPlayersProperty())
     );
     playersColumn.setCellFactory(param -> playersCell());
     statusColumn.setCellValueFactory(param -> Bindings.createStringBinding(
         () -> {
+          if (param.getValue() instanceof ModAnnouncement) {
+            return i18n.get("modAnnouncement.status");
+          }
           GameStatus status = param.getValue().getStatus();
           return status != null ? i18n.getWithDefault(status.getString(), status.getI18nKey()) : "";
         },
@@ -239,7 +248,7 @@ public class GamesTableController implements Controller<Node> {
             .map(Leaderboard::getTechnicalName)
             .collect(Collectors.toSet());
           averageRatingColumn.setCellValueFactory(param -> Bindings.createObjectBinding(() -> {
-            boolean isVisibleRatingType = visibleLeaderboards.contains(param.getValue().getRatingType());
+            boolean isVisibleRatingType = !(param.getValue() instanceof ModAnnouncement) && visibleLeaderboards.contains(param.getValue().getRatingType());
             return isVisibleRatingType ? param.getValue().getAverageRating() : null;
           }, param.getValue().ratingTypeProperty(), param.getValue().averageRatingProperty()));
           averageRatingColumn.setCellFactory(param -> new DecimalCell<>(
@@ -303,6 +312,9 @@ public class GamesTableController implements Controller<Node> {
   private ObservableValue<String> modCell(CellDataFeatures<Game, String> param) {
     String modTechnical = param.getValue().getFeaturedMod();
     Game game = param.getValue();
+    if (game instanceof ModAnnouncement announcement && !announcement.hasMod()) {
+      return new SimpleStringProperty("");
+    }
     String displayName = game.getModDisplayName(modService.getFeaturedModDisplayName(modTechnical));
     if (game.getLibrary() == null) {
       return new SimpleStringProperty(displayName);
@@ -346,7 +358,7 @@ public class GamesTableController implements Controller<Node> {
       @Override
       protected void updateItem(Game game, boolean empty) {
         super.updateItem(game, empty);
-        if (empty || game == null) {
+        if (empty || game == null || game instanceof ModAnnouncement) {
           setTooltip(null);
         } else {
           setTooltip(tooltip);
@@ -361,13 +373,13 @@ public class GamesTableController implements Controller<Node> {
       }
     };
     row.setOnMouseClicked(event -> {
-      if (event.getClickCount() == 2) {
+      if (event.getClickCount() == 2 && !(row.getItem() instanceof ModAnnouncement)) {
         Game game = row.getItem();
         joinGameHelper.join(game);
       }
     });
     row.setOnMouseEntered(event -> {
-      if (row.getItem() == null) {
+      if (row.getItem() == null || row.getItem() instanceof ModAnnouncement) {
         return;
       }
       Game game = row.getItem();

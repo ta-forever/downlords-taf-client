@@ -46,6 +46,22 @@ public class GameUpdaterImpl implements GameUpdater {
   }
 
   @Override
+  public CompletableFuture<Boolean> forceUpdate(FeaturedMod featuredMod) {
+    FeaturedModUpdater updater = featuredModUpdaters.stream()
+        .filter(candidate -> candidate.canUpdate(featuredMod))
+        .findFirst()
+        .orElseThrow(() -> new UnsupportedOperationException("No updater available for featured mod: " + featuredMod));
+    mapService.addInstalledMapsUpdateDeferal();
+    try {
+      return updater.forceUpdateMod(featuredMod, featuredMod.getGitBranch())
+          .whenComplete((updated, throwable) -> mapService.releaseInstalledMapsUpdateDeferal());
+    } catch (RuntimeException e) {
+      mapService.releaseInstalledMapsUpdateDeferal();
+      throw e;
+    }
+  }
+
+  @Override
   public CompletableFuture<List<FeaturedMod>> getFeaturedMods() {
     return fafService.getFeaturedMods();
   }
