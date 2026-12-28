@@ -251,7 +251,9 @@ public class PreferencesService implements InitializingBean {
     Map<String,TotalAnnihilationPrefs> toKeep = new HashMap<>();
 
     for(TotalAnnihilationPrefs prefs: preferences.getTotalAnnihilationAllMods()) {
-      if (prefs.getInstalledExePath() != null && prefs.getBaseGameName() != null && prefs.getCommandLineOptions() != null) {
+      // an Open Annihilation choice counts without an install folder: Library games ("oalibrary") never have one
+      boolean installed = prefs.getInstalledExePath() != null && prefs.getCommandLineOptions() != null;
+      if (prefs.getBaseGameName() != null && (installed || prefs.isOpenAnnihilation())) {
         prefs.setBaseGameName(prefs.getBaseGameName());
         prefs.setInstalledExePath(prefs.getInstalledExePath());
         prefs.setCommandLineOptions(prefs.getCommandLineOptions());

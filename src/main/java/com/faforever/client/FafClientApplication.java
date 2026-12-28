@@ -129,6 +129,10 @@ public class FafClientApplication extends Application {
     // completed regardless, leaving the user logged in behind the notice. Any
     // future reinstatement must not log in before that gate has been evaluated.
 
+    if (com.sun.jna.Platform.isMac()) {
+      MacAwt.loadNow();
+    }
+
     StageHolder.setStage(stage);
     FxStage fxStage = FxStage.configure(stage)
         .withSceneFactory(parent -> applicationContext.getBean(UiService.class).createScene(parent))

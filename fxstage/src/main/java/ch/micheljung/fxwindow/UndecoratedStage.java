@@ -61,6 +61,7 @@ public class UndecoratedStage {
     this.features = features;
 
     FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/aero-snap-preview.fxml"));
+    loader.setClassLoader(getClass().getClassLoader());
     try {
       loader.load();
     } catch (IOException e) {

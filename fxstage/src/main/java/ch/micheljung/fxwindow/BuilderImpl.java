@@ -150,6 +150,7 @@ class BuilderImpl implements StageCreator {
   public FxStage apply() {
     if (fxmlLoader == null) {
       fxmlLoader = new FXMLLoader();
+      fxmlLoader.setClassLoader(getClass().getClassLoader());
     }
 
     WindowController controller = createController();

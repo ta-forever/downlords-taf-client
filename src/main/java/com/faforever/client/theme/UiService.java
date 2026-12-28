@@ -468,6 +468,8 @@ public class UiService implements InitializingBean, DisposableBean {
   public <T extends Controller<?>> T loadFxml(String relativePath) {
     log.debug("Loading fxml {}", relativePath);
     FXMLLoader loader = new FXMLLoader();
+    // not the thread's own class loader: AWT can take that away on macOS, see MacAwt
+    loader.setClassLoader(UiService.class.getClassLoader());
     loader.setControllerFactory(applicationContext::getBean);
     loader.setLocation(getThemeFileUrl(relativePath));
     loader.setResources(resources);
@@ -480,6 +482,8 @@ public class UiService implements InitializingBean, DisposableBean {
   public <T extends Controller<?>> T loadFxml(String relativePath, Class<?> controllerClass) {
     log.debug("Loading Fxml {} with class {}", relativePath, controllerClass.getSimpleName());
     FXMLLoader loader = new FXMLLoader();
+    // not the thread's own class loader: AWT can take that away on macOS, see MacAwt
+    loader.setClassLoader(UiService.class.getClassLoader());
     loader.setControllerFactory(applicationContext::getBean);
     loader.setController(applicationContext.getBean(controllerClass));
     loader.setLocation(getThemeFileUrl(relativePath));

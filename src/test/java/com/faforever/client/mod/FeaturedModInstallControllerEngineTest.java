@@ -1,6 +1,7 @@
 package com.faforever.client.mod;
 
 import com.faforever.client.fa.oa.OaInstallationService;
+import com.faforever.client.fa.oa.OaPlatform;
 import com.faforever.client.fx.PlatformService;
 import com.faforever.client.i18n.I18n;
 import com.faforever.client.notification.NotificationService;
@@ -16,10 +17,13 @@ import com.faforever.client.update.ClientConfiguration.OpenAnnihilation;
 import javafx.embed.swing.SwingFXUtils;
 import javafx.scene.Scene;
 import javafx.scene.image.WritableImage;
+import javafx.stage.Screen;
 import org.junit.Test;
+import org.testfx.util.WaitForAsyncUtils;
 
 import javax.imageio.ImageIO;
 import java.io.File;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -136,5 +140,30 @@ public class FeaturedModInstallControllerEngineTest extends AbstractPlainJavaFxT
     runOnFxThreadAndWait(() -> instance.oaSelfUpdatingRadioButton.setSelected(true));
     assertThat(instance.oaExecutableTextField.isDisabled(), is(true));
     assertThat(instance.oaUpdatesLabel.getText(), is("installFeaturedMod.oa.updates.oa"));
+  }
+
+  @Test
+  public void aMacApplicationStandsForTheProgramInsideIt() throws Exception {
+    Path app = Files.createTempDirectory("oa").resolve("Open Annihilation.app");
+    Path exe = app.resolve("Contents").resolve("MacOS").resolve("open-annihilation");
+    Files.createDirectories(exe.getParent());
+    Files.createFile(exe);
+    assertThat(OaPlatform.resolveExecutable(app), is(exe));
+    assertThat(OaPlatform.resolveExecutable(exe), is(exe));
+  }
+
+  @Test
+  public void theButtonsStayOnTheScreenWithTheOaOptionsShown() throws Exception {
+    load(true);
+    runOnFxThreadAndWait(() -> {
+      instance.oaRadioButton.setSelected(true);
+      instance.oaExistingRadioButton.setSelected(true);
+    });
+    WaitForAsyncUtils.waitForFxEvents();
+    WaitForAsyncUtils.waitForFxEvents();
+    double height = instance.getRoot().getScene().getWindow().getHeight();
+    double screen = Screen.getPrimary().getVisualBounds().getHeight();
+    System.out.println("dialog height " + height + ", screen " + screen + ", options " + instance.containerLayout.prefHeight(-1));
+    assertThat(height <= screen, is(true));
   }
 }

@@ -18,6 +18,7 @@
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.control.RadioButton?>
+<?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.control.ToggleGroup?>
 <StackPane xmlns:fx="http://javafx.com/fxml/1" fx:id="featuredModInstallControllerRoot" styleClass="dialog-framed"
            xmlns="http://javafx.com/javafx/8.0.111" fx:controller="com.faforever.client.mod.FeaturedModInstallController">
@@ -39,6 +40,7 @@
         </GridPane>
         <Label fx:id="descriptionLabel" text="%installFeaturedMod.description" wrapText="true" prefWidth="520"/>
         <Separator/>
+        <ScrollPane fx:id="containerScrollPane" fitToWidth="true" hbarPolicy="NEVER">
         <VBox fx:id="containerLayout" spacing="10">
             <fx:define>
                 <ToggleGroup fx:id="engineToggleGroup"/>
@@ -157,6 +159,7 @@
               </ComboBox>
             </GridPane>
         </VBox>
+        </ScrollPane>
         <TextArea fx:id="downloadLinksTextArea" editable="false" minHeight="-Infinity" prefWidth="520"
                   styleClass="selectable-text" wrapText="true"/>
         <Separator/>
