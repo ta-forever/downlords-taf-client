@@ -9,7 +9,9 @@
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.ColumnConstraints?>
 <?import javafx.scene.layout.RowConstraints?>
+<?import javafx.scene.control.TextArea?>
 <?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.ToggleButton?>
 <?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.control.CheckBox?>
 <?import javafx.scene.control.ComboBox?>
@@ -155,9 +157,15 @@
               </ComboBox>
             </GridPane>
         </VBox>
+        <TextArea fx:id="downloadLinksTextArea" editable="false" minHeight="-Infinity" prefWidth="520"
+                  styleClass="selectable-text" wrapText="true"/>
         <Separator/>
         <ButtonBar fx:id="buttonBar">
           <buttons>
+            <ToggleButton fx:id="downloadLinksButton" mnemonicParsing="false" text="%installFeaturedMod.downloadLinks"
+                          ButtonBar.buttonData="LEFT" ButtonBar.buttonUniformSize="false">
+              <tooltip><Tooltip text="%installFeaturedMod.downloadLinks.tooltip"/></tooltip>
+            </ToggleButton>
             <Button cancelButton="true" mnemonicParsing="false" onAction="#onCancelButton" text="%cancel"/>
             <Button defaultButton="true" mnemonicParsing="false" onAction="#onConfirmButton" text="OK"/>
           </buttons>

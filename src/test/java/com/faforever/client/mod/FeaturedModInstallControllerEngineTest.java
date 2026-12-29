@@ -13,9 +13,13 @@ import com.faforever.client.update.ClientConfiguration;
 import com.faforever.client.update.ClientConfiguration.OaMod;
 import com.faforever.client.update.ClientConfiguration.OaSupport;
 import com.faforever.client.update.ClientConfiguration.OpenAnnihilation;
+import javafx.embed.swing.SwingFXUtils;
 import javafx.scene.Scene;
+import javafx.scene.image.WritableImage;
 import org.junit.Test;
 
+import javax.imageio.ImageIO;
+import java.io.File;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -31,6 +35,10 @@ public class FeaturedModInstallControllerEngineTest extends AbstractPlainJavaFxT
   private FeaturedModInstallController instance;
 
   private void load(boolean supported) throws Exception {
+    load(supported, "{\"url\":\"http://x/y.zip\"}");
+  }
+
+  private void load(boolean supported, String installPackage) throws Exception {
     PreferencesService prefs = mock(PreferencesService.class);
     TotalAnnihilationPrefs taPrefs = new TotalAnnihilationPrefs("tacc", Path.of("games", "TAF-Core Contingency", "TotalA.exe"), "", AskAlwaysOrNever.NEVER);
     when(prefs.getTotalAnnihilation(anyString())).thenReturn(taPrefs);
@@ -56,7 +64,7 @@ public class FeaturedModInstallControllerEngineTest extends AbstractPlainJavaFxT
     FeaturedMod fm = new FeaturedMod();
     fm.setTechnicalName("tacc");
     fm.setDisplayName("Core Contingency");
-    fm.setInstallPackage("{\"url\":\"http://x/y.zip\"}");
+    fm.setInstallPackage(installPackage);
     runOnFxThreadAndWait(() -> instance.setFeaturedMod(fm));
   }
 
@@ -65,6 +73,47 @@ public class FeaturedModInstallControllerEngineTest extends AbstractPlainJavaFxT
     load(false);
     assertThat(instance.engineBox.isVisible(), is(false));
     assertThat(instance.engineBox.isManaged(), is(false));
+  }
+
+  @Test
+  public void downloadLinksAreListedOnePerLineOnRequest() throws Exception {
+    load(false, "{\"url\":\"https://x.org/mods/a-first-package.zip; https://x.org/mods/some/much/longer/path/to/show/how/it/wraps/Second%20Package%20v2.0.zip;\"}");
+    assertThat(instance.downloadLinksButton.isVisible(), is(true));
+    assertThat(instance.downloadLinksTextArea.isVisible(), is(false));
+    assertThat(instance.downloadLinksTextArea.isManaged(), is(false));
+    double heightBefore = instance.getRoot().getScene().getWindow().getHeight();
+
+    runOnFxThreadAndWait(() -> instance.downloadLinksButton.setSelected(true));
+    assertThat(instance.downloadLinksTextArea.isVisible(), is(true));
+    assertThat(instance.downloadLinksTextArea.getText(),
+        is("https://x.org/mods/a-first-package.zip\nhttps://x.org/mods/some/much/longer/path/to/show/how/it/wraps/Second%20Package%20v2.0.zip"));
+    assertThat(instance.getRoot().getScene().getWindow().getHeight() > heightBefore, is(true));
+    saveIfRequested();
+  }
+
+  @Test
+  public void noDownloadLinksButtonWithoutAnInstallPackage() throws Exception {
+    load(false, "{}");
+    assertThat(instance.downloadLinksButton.isVisible(), is(false));
+  }
+
+  /** For looking at the result: set the environment variable URL_SNAPSHOT_DIR. */
+  private void saveIfRequested() throws Exception {
+    String directory = System.getenv("URL_SNAPSHOT_DIR");
+    if (directory == null) {
+      return;
+    }
+    WritableImage[] image = new WritableImage[1];
+    runOnFxThreadAndWait(() -> {
+      Scene scene = instance.getRoot().getScene();
+      scene.getStylesheets().setAll(getThemeFileUrl("theme/colors.css").toExternalForm(),
+          getThemeFileUrl("theme/style.css").toExternalForm());
+      scene.getRoot().applyCss();
+      scene.getWindow().sizeToScene();
+      scene.getRoot().layout();
+    });
+    runOnFxThreadAndWait(() -> image[0] = instance.getRoot().getScene().snapshot(null));
+    ImageIO.write(SwingFXUtils.fromFXImage(image[0], null), "png", new File(directory, "featured_mod_install.png"));
   }
 
   @Test

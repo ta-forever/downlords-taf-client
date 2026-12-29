@@ -3,7 +3,9 @@ package com.faforever.client.mod;
 import com.faforever.client.fa.oa.OaInstallationService;
 import com.faforever.client.fa.oa.OaPolicy;
 import com.faforever.client.fa.oa.OaVersion;
+import com.faforever.client.fx.ClickableUrls;
 import com.faforever.client.fx.Controller;
+import com.faforever.client.fx.JavaFxUtil;
 import com.faforever.client.fx.PlatformService;
 import com.faforever.client.game.KnownFeaturedMod;
 import com.faforever.client.i18n.I18n;
@@ -38,7 +40,9 @@ import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.RadioButton;
 import javafx.scene.control.ToggleGroup;
+import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
+import javafx.scene.control.ToggleButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Pane;
@@ -111,6 +115,8 @@ public class FeaturedModInstallController implements Controller<Node> {
   public Button oaExecutableButton;
   public Label oaStatusLabel;
   public Label oaNoWineLabel;
+  public ToggleButton downloadLinksButton;
+  public TextArea downloadLinksTextArea;
 
   private FeaturedMod featuredMod;
   private Optional<CompletableFuture<Path>> installedPathFuture;
@@ -143,6 +149,10 @@ public class FeaturedModInstallController implements Controller<Node> {
     oaExecutableTextField.textProperty().addListener((obs, oldValue, newValue) -> updateOaStatus());
     oaExistingRadioButton.selectedProperty().addListener((obs, oldValue, newValue) -> updateOaStatus());
 
+    downloadLinksTextArea.visibleProperty().bind(downloadLinksButton.selectedProperty());
+    JavaFxUtil.bindManagedToVisible(downloadLinksButton, downloadLinksTextArea);
+    ClickableUrls.install(downloadLinksTextArea, i18n);
+
     newInstallParamsGridPane.disableProperty().bind(useExistingCheckBox.selectedProperty());
     installPathCopyToLabel.visibleProperty().bind(useExistingCheckBox.selectedProperty().not());
     installPathExistingLabel.visibleProperty().bind(useExistingCheckBox.selectedProperty());
@@ -154,6 +164,10 @@ public class FeaturedModInstallController implements Controller<Node> {
     Scene scene = uiService.createScene(getRoot());
     stage.setScene(scene);
     stage.show();
+
+    // the window does not follow the size of its content by itself
+    Stream.of(oaOptionsBox, downloadLinksTextArea).forEach(node ->
+        node.managedProperty().addListener((obs, oldValue, newValue) -> stage.sizeToScene()));
   }
 
   public void setFeaturedMod(FeaturedMod fm) {
@@ -170,6 +184,7 @@ public class FeaturedModInstallController implements Controller<Node> {
 
     FeaturedModInstallSpecs specs = new Gson().fromJson(fm.getInstallPackage(), FeaturedModInstallSpecs.class);
     installPackageUrlTextField.setText(specs.getUrl());
+    configureDownloadLinks(specs.getUrls());
 
     TotalAnnihilationPrefs taPrefs = preferencesService.getTotalAnnihilation(fm.getTechnicalName());
     configureAutoUpdateOption(taPrefs);
@@ -192,6 +207,16 @@ public class FeaturedModInstallController implements Controller<Node> {
           );
 
     }
+    // some sections may have been hidden for this mod
+    stage.sizeToScene();
+  }
+
+  /** For those who want to install the mod by hand: many mods are no longer published anywhere else. */
+  private void configureDownloadLinks(List<String> urls) {
+    downloadLinksButton.setVisible(!urls.isEmpty());
+    downloadLinksTextArea.setText(String.join("\n", urls));
+    // long URLs take two lines; beyond 8 lines it scrolls
+    downloadLinksTextArea.setPrefRowCount(Math.min(2 * urls.size(), 8));
   }
 
   /** The engine section is only offered for mods the server allows Open Annihilation for. */
