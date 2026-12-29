@@ -37,6 +37,8 @@ public class DiscordRichPresenceService implements DisposableBean {
   private final PreferencesService preferencesService;
   private final ModService modService;
   private final Timer timer;
+  /** False when the native Discord library cannot be loaded, e.g. on Apple silicon, which it has no build for. */
+  private volatile boolean available;
 
 
   public DiscordRichPresenceService(PlayerService playerService, DiscordEventHandler discordEventHandler,
@@ -53,6 +55,7 @@ public class DiscordRichPresenceService implements DisposableBean {
     }
     try {
       DiscordRPC.discordInitialize(applicationId, discordEventHandler, true);
+      available = true;
       timer.schedule(new TimerTask() {
         @Override
         public void run() {
@@ -67,8 +70,7 @@ public class DiscordRichPresenceService implements DisposableBean {
 
   public void updatePlayedGameTo(Game game, int currentPlayerId, String currentPlayerName) {
     log.debug("Updating discord rich presence game info");
-    String applicationId = clientProperties.getDiscord().getApplicationId();
-    if (applicationId == null) {
+    if (!available) {
       return;
     }
     if (game == null || game.getStatus() == GameStatus.ENDED || game.getTeams() == null) {
@@ -118,11 +120,16 @@ public class DiscordRichPresenceService implements DisposableBean {
 
   @Override
   public void destroy() {
-    DiscordRPC.discordShutdown();
+    if (available) {
+      DiscordRPC.discordShutdown();
+    }
     timer.cancel();
   }
 
   public void clearGameInfo() {
+    if (!available) {
+      return;
+    }
     try {
       DiscordRPC.discordClearPresence();
     } catch (Throwable t) {

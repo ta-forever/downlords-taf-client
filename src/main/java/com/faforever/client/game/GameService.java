@@ -565,6 +565,9 @@ public class GameService implements InitializingBean {
 
     String modTechnicalName = newGameInfo.getFeaturedMod().getTechnicalName();
     boolean libraryGame = LibraryGameInfo.isLibraryMod(modTechnicalName);
+    if (!libraryGame && refuseUnplayableOnMac(modTechnicalName)) {
+      return completedFuture(null);
+    }
     if (!libraryGame && !preferencesService.isGameExeValid(modTechnicalName)) {
       CompletableFuture<Path> gameDirectoryFuture = postGameDirectoryChooseEvent(modTechnicalName);
       return gameDirectoryFuture.thenCompose(path -> hostGame(newGameInfo));
@@ -625,6 +628,9 @@ public class GameService implements InitializingBean {
     }
 
     boolean libraryGame = LibraryGameInfo.isLibraryMod(game.getFeaturedMod());
+    if (!libraryGame && refuseUnplayableOnMac(game.getFeaturedMod())) {
+      return completedFuture(null);
+    }
     if (!libraryGame && !preferencesService.isGameExeValid(game.getFeaturedMod())) {
       CompletableFuture<Path> gameDirectoryFuture = postGameDirectoryChooseEvent(game.getFeaturedMod());
       return gameDirectoryFuture.thenCompose(path -> joinGame(game, password));
@@ -799,6 +805,10 @@ public class GameService implements InitializingBean {
       @Nullable String mapName, @Nullable String mapCrc, @Nullable String mapArchive) {
 
     if (!canStartReplay()) {
+      return completedFuture(null);
+    }
+
+    if (refuseUnplayableOnMac(modTechnical)) {
       return completedFuture(null);
     }
 
@@ -1015,6 +1025,10 @@ public class GameService implements InitializingBean {
       return completedFuture(null);
     }
 
+    if (refuseUnplayableOnMac(modTechnical)) {
+      return completedFuture(null);
+    }
+
     if (!preferencesService.isGameExeValid(modTechnical)) {
       CompletableFuture<Path> gameDirectoryFuture = postGameDirectoryChooseEvent(modTechnical);
       return gameDirectoryFuture.thenCompose(path -> startSearchMatchmaker(modTechnical));
@@ -1084,6 +1098,14 @@ public class GameService implements InitializingBean {
 
   public GameStatus getCurrentGameStatus() {
     return currentGameStatusProperty.get();
+  }
+
+  private boolean refuseUnplayableOnMac(String modTechnical) {
+    if (!preferencesService.isUnplayableOnMac(modTechnical)) {
+      return false;
+    }
+    notificationService.addImmediateWarnNotification("mac.modNotSupported", modTechnical);
+    return true;
   }
 
   public boolean isGameRunning() {
@@ -2159,6 +2181,7 @@ public class GameService implements InitializingBean {
               && game.getTeams().values().stream().anyMatch(team -> playerService.getCurrentPlayer().isPresent() && team.contains(playerService.getCurrentPlayer().get().getUsername()))
               && !platformService.isWindowFocused(faWindowTitle)) {
             platformService.focusWindow(faWindowTitle);
+            eventBus.post(new MyGameStartingEvent());
           }
         });
         eventBus.post(new GameAddedEvent(game));

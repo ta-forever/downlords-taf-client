@@ -561,10 +561,16 @@ public class OaInstallationService {
       }
       deleteRecursively(staging);
       Files.createDirectories(staging);
-      unzip(download, staging);
+      if (OaPlatform.isMac()) {
+        unzipOnMac(download, staging);
+      } else {
+        unzip(download, staging);
+      }
       Path exe = findExecutable(staging, platform).orElseThrow(
           () -> new IOException("the archive contains no " + OaPlatform.executableName(platform)));
-      Files.writeString(exe.getParent().resolve(VERSION_FILE), release.getVersion() + "\n", StandardCharsets.UTF_8);
+      // not inside a macOS application: an added file would break its signature
+      Path versionDir = platform.startsWith("macos") ? staging : exe.getParent();
+      Files.writeString(versionDir.resolve(VERSION_FILE), release.getVersion() + "\n", StandardCharsets.UTF_8);
       makeExecutable(exe);
       deleteRecursively(target);
       Files.move(staging, target, StandardCopyOption.ATOMIC_MOVE);
@@ -588,7 +594,9 @@ public class OaInstallationService {
       return Optional.empty();
     }
     String name = OaPlatform.executableName(platform);
-    try (Stream<Path> files = Files.walk(root, 3)) {
+    // on macOS the program is in "Open Annihilation.app/Contents/MacOS"
+    int depth = platform.startsWith("macos") ? 6 : 3;
+    try (Stream<Path> files = Files.walk(root, depth)) {
       return files.filter(Files::isRegularFile).filter(p -> p.getFileName().toString().equals(name))
           .min(Comparator.comparing((Path p) -> {
             Path relative = root.relativize(p);
@@ -633,6 +641,22 @@ public class OaInstallationService {
       }
     }
     throw new IOException("too many redirects from " + url);
+  }
+
+  /** Keeps what an application needs and ZipInputStream drops: permissions and symbolic links. */
+  static void unzipOnMac(Path zip, Path destination) throws IOException {
+    Process process = new ProcessBuilder("/usr/bin/ditto", "-x", "-k", zip.toString(), destination.toString())
+        .redirectErrorStream(true)
+        .start();
+    String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+    try {
+      if (process.waitFor() != 0) {
+        throw new IOException("Could not extract " + zip + ": " + output);
+      }
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new IOException("Interrupted while extracting " + zip, e);
+    }
   }
 
   static void unzip(Path zip, Path destination) throws IOException {

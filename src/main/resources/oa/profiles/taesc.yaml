@@ -3,16 +3,16 @@
 oamod: 1
 id: taf-escalation
 name: 'TAF Escalation'
-version: '10.2'
-description: 'Escalation GOLD 10.2 under TAF.'
+version: '10.3'
+description: 'Escalation GOLD 10.3 under TAF.'
 requires: {base: ta-3.1c, catalogue: 1}
 author: {name: TA Forever}
 packaging: {revision: 1, date: 2026-10-10, packager: TA Forever}
 
 identity:
-  display-version: '10.2'
-  network-version: [10, 2]        # what this mod's TotalA.exe announces
-  replay-network-version: [10, 2]
+  display-version: '10.3'
+  network-version: [10, 3]        # what this mod's TotalA.exe announces
+  replay-network-version: [10, 3]
   settings-file: taesc.ini
   registry-root: 'Software\TA Esc'
 
@@ -40,11 +40,14 @@ data-keys:
     PreviewPiecesS: ui.preview-pieces-by-facing
     PreviewFaceOpponent: ui.preview-face-opponent
     PreviewObject3D: ui.preview-object
+    NanoframeSight: intel.nanoframe-sight   # 10.3: the exception to nanoframes-give-no-sight
+    TransportedSelfDestructAs: units.transported-self-destruct-as   # 10.3 unit files use it
   weapon:
     nottoair: weapons.not-to-air
     surfacefire: weapons.surface-fire
     nottounderwater: weapons.not-to-underwater
     nomapweaponalert: weapons.no-map-alert
+    notoverland: weapons.not-over-land   # 10.3: torpedoes and depth charges
 
 hacks:
   recorder.ta-demo-recorder: {auto-extension: .ted, manual-extension: .ted, compress-files: true, cheat-notices: true, registry-root: 'Software\TA Esc\TA Demo'}   # tplayx: every TAF game is recorded; per-mod demo extension, compression, cheat notices
@@ -77,7 +80,8 @@ hacks:
   orders.reclaim-command-any-unit: true   # exe patch 0043E782
   air.guard-respects-hold-position: true   # exe patch 00405D57 (applies to ground guards in TA; OA: aircraft only)
   units.water-state-rules: {rules: reordered, start-submerged: true}   # exe patches 0043DB93 / 00485C69
-  repair.healtime-self-heal: true   # exe patch 0048AF3D
+  repair.heal-per-second: true   # 10.3: HealTime is hit points a second; replaces 10.2's repair.healtime-self-heal
+  repair.speed: true   # 10.3: repair 3x
   ai.commander-keeps-orders-when-damaged: true   # exe patch 00406FB4
   ai.nearest-enemy-filter: skip-submerged   # exe patch 00407223
   ai.builder-withhold-threshold: 10   # exe patch 0040816E (value 10)
@@ -86,6 +90,21 @@ hacks:
   ai.difficulty-names: true   # Escalation exe: easy/medium/hard order reversed
   console.key-remaps: true   # exe patches 00496694 + Insert + F10
   console.atm-amount: true   # exe patch: +atm fills storage
+  # Escalation 10.3 rules (Axle1975's list for the 10.3 profile)
+  air.off-map-targets: true
+  intel.nanoframes-give-no-sight: true
+  orders.factory-prequeue: true
+  orders.ground-guards-aircraft: true
+  orders.patrol-reclaim-thresholds: true
+  sharing.even-auto-share: true
+  sharing.give-commands: true
+  sharing.take-election: true
+  units.airborne-wrecks-fall: true
+  units.lower-index-keeps-cell: true
+  weapons.stacked-aircraft-damage: true
+  weapons.circular-interceptor-coverage: true   # also on in Open Annihilation's own Escalation 10.3.0 package
+  weapons.projectile-pool: true   # GOLD_10_3_0.txt: projectiles 10x; same package: 3000 shots, 3000 explosions
+  network.commander-start-state: true   # same package; replaces 10.2's network.commander-start-sync
   ui.click-snap: {mex-default: 0, mex-max: 0, wreck-default: 1, wreck-max: 1}   # DEFAULT/MAX_MEX_SNAP_RADIUS, DEFAULT/MAX_WRECK_SNAP_RADIUS
   ui.megamap: {enhanced-minimap: true, dither: false, feature-blobs: true, ring-minimums: [0, 0, 0, 0, 0]}   # USEMEGAMAP / MEGAMAP_FEATURES; ring minimums are the stock ini's 0
   ui.whiteboard: true   # USEWHITEBOARD

@@ -87,6 +87,11 @@ public class JoinGameHelper {
     LeaderboardRating currentRating = currentPlayer.getLeaderboardRatings().get(game.getRatingType());
     boolean ratingUnestablished = currentRating == null || RatingUtil.isInPlacement(currentRating);
 
+    if (!libraryGame && preferencesService.isUnplayableOnMac(game.getFeaturedMod())) {
+      notificationService.addImmediateWarnNotification("mac.modNotSupported", game.getFeaturedMod());
+      return;
+    }
+
     if (!libraryGame && !preferencesService.isGameExeValid(game.getFeaturedMod())) {
       CompletableFuture<Path> gameDirectoryFuture = new CompletableFuture<>();
       eventBus.post(new GameDirectoryChooseEvent(game.getFeaturedMod(), gameDirectoryFuture));

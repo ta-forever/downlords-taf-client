@@ -168,7 +168,7 @@ public class CreateGameController implements Controller<Pane> {
   public TextField maxRankingTextField;
   public CheckBox enforceRankingCheckBox;
   public ListView<FeaturedMod> featuredModListView;
-  public HBox libraryNoticeBox;
+  public VBox libraryNoticeBox;
   public Label libraryNoticeLabel;
   public Button libraryOpenOaButton;
   public ListView<MapBean> mapListView;

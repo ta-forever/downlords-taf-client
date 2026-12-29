@@ -627,7 +627,7 @@ public class ChannelTabController extends AbstractChatTabController {
   public void onKeyReleased(KeyEvent event) {
     if (event.getCode() == KeyCode.ESCAPE) {
       onSearchFieldClose();
-    } else if (event.isControlDown() && event.getCode() == KeyCode.F) {
+    } else if (event.isShortcutDown() && event.getCode() == KeyCode.F) {
       searchField.clear();
       searchField.setVisible(!searchField.isVisible());
       searchField.requestFocus();

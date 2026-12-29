@@ -97,7 +97,7 @@ public class PreferencesService implements InitializingBean {
   private static final Path FEATURED_MOD_CACHE_PATH;
 
   static {
-    if (org.bridj.Platform.isWindows()) {
+    if (com.sun.jna.Platform.isWindows()) {
       TAF_DATA_DIRECTORY = Paths.get(Shell32Util.getFolderPath(ShlObj.CSIDL_COMMON_APPDATA), "TAForever");
     } else {
       TAF_DATA_DIRECTORY = Paths.get(System.getProperty("user.home")).resolve(USER_HOME_SUB_FOLDER);
@@ -185,7 +185,7 @@ public class PreferencesService implements InitializingBean {
   }
 
   public Path getPreferencesDirectory() {
-    if (org.bridj.Platform.isWindows()) {
+    if (com.sun.jna.Platform.isWindows()) {
       return Paths.get(System.getenv("APPDATA")).resolve(APP_DATA_SUB_FOLDER);
     }
     return Paths.get(System.getProperty("user.home")).resolve(USER_HOME_SUB_FOLDER);
@@ -251,7 +251,9 @@ public class PreferencesService implements InitializingBean {
     Map<String,TotalAnnihilationPrefs> toKeep = new HashMap<>();
 
     for(TotalAnnihilationPrefs prefs: preferences.getTotalAnnihilationAllMods()) {
-      if (prefs.getInstalledExePath() != null && prefs.getBaseGameName() != null && prefs.getCommandLineOptions() != null) {
+      // an Open Annihilation choice counts without an install folder: Library games ("oalibrary") never have one
+      boolean installed = prefs.getInstalledExePath() != null && prefs.getCommandLineOptions() != null;
+      if (prefs.getBaseGameName() != null && (installed || prefs.isOpenAnnihilation())) {
         prefs.setBaseGameName(prefs.getBaseGameName());
         prefs.setInstalledExePath(prefs.getInstalledExePath());
         prefs.setCommandLineOptions(prefs.getCommandLineOptions());
@@ -597,6 +599,14 @@ public class PreferencesService implements InitializingBean {
     }
     return com.faforever.client.fa.oa.OaPolicy.usesOpenAnnihilation(
         configuration, modTechnical, prefs.isOpenAnnihilation());
+  }
+
+  /**
+   * macOS has neither talauncher.exe nor replayer.exe: a mod can only be played there on Open Annihilation. Refusing
+   * early keeps a Mac player out of a battleroom they could never launch from.
+   */
+  public boolean isUnplayableOnMac(String modTechnical) {
+    return com.sun.jna.Platform.isMac() && !isOpenAnnihilation(modTechnical);
   }
 
   public TotalAnnihilationPrefs setTotalAnnihilation(String modTechnical, Path installedExePath,

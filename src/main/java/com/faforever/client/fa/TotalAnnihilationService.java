@@ -131,7 +131,7 @@ public class TotalAnnihilationService {
     Path logFile = preferencesService.getNewLogFile("registerdplay", gameId);
 
     List<String> command = new ArrayList<>();
-    if (org.bridj.Platform.isLinux()) {
+    if (com.sun.jna.Platform.isLinux()) {
       command.add("wine");
     }
 
@@ -157,7 +157,7 @@ public class TotalAnnihilationService {
     Path logFile = preferencesService.getNewLogFile("talauncher", gameGUID);
 
     List<String> command = new ArrayList<>();
-    if (org.bridj.Platform.isLinux()) {
+    if (com.sun.jna.Platform.isLinux()) {
       command.add("wine");
     }
 
@@ -180,7 +180,7 @@ public class TotalAnnihilationService {
       Path logFile, int launchServerPort, boolean isRated, List<String> args, boolean openAnnihilation,
       @Nullable String oaNetworkVersion
   ) {
-    Path exePath = resolveNativeBinary(org.bridj.Platform.isLinux() ? "gpgnet4ta" : "gpgnet4ta.exe");
+    Path exePath = resolveNativeBinary(com.sun.jna.Platform.isWindows() ? "gpgnet4ta.exe" : "gpgnet4ta");
 
     List<String> command = new ArrayList<>();
     command.addAll(List.of(
@@ -255,7 +255,7 @@ public class TotalAnnihilationService {
 
   private List<String> getTotalACommand(Path totalA) {
     List<String> command = new ArrayList<>();
-    if (org.bridj.Platform.isLinux()) {
+    if (com.sun.jna.Platform.isLinux()) {
       command.add("wine");
     }
     command.add(totalA.toString());
@@ -267,7 +267,7 @@ public class TotalAnnihilationService {
     Path exePath = resolveNativeBinary("replayer.exe");
 
     List<String> command = new ArrayList<>();
-    if (org.bridj.Platform.isLinux()) {
+    if (com.sun.jna.Platform.isLinux()) {
       command.add("wine");
     }
 
@@ -447,6 +447,22 @@ public class TotalAnnihilationService {
     return preferencesService.isOpenAnnihilation(modTechnical);
   }
 
+  private static String oaArgs(String extraArgs) {
+    return com.sun.jna.Platform.isMac() ? withFullScreen(extraArgs) : extraArgs;
+  }
+
+  /**
+   * Open Annihilation opens in a window on macOS, unlike on Windows. {@code -df} opens it full screen for this run, and
+   * Option+Return still switches back. A player who asked for {@code -d} or {@code -df} keeps that choice.
+   */
+  static String withFullScreen(String extraArgs) {
+    if (extraArgs == null || extraArgs.isBlank()) {
+      return "-df";
+    }
+    boolean chosen = Arrays.stream(extraArgs.trim().split("\\s+")).anyMatch(arg -> arg.startsWith("-d"));
+    return chosen ? extraArgs : extraArgs + " -df";
+  }
+
   private void startOaLaunchServer(String modTechnical, OaLaunchServer.Mode mode) throws IOException {
     stopOaLaunchServer();
     TotalAnnihilationPrefs prefs = preferencesService.getTotalAnnihilation(modTechnical);
@@ -457,7 +473,7 @@ public class TotalAnnihilationService {
       if (libraryPlan == null) {
         throw new IOException("No Library mod was chosen for this game");
       }
-      oaLaunchServer = new OaLaunchServer(oaExe, prefs.getOaExtraArgs(),
+      oaLaunchServer = new OaLaunchServer(oaExe, oaArgs(prefs.getOaExtraArgs()),
           gameId -> preferencesService.getNewLogFile("oa", gameId), preferencesService.getFafLogDirectory(), libraryPlan,
           mode);
       this.launchServerPort = oaLaunchServer.start();
@@ -471,7 +487,7 @@ public class TotalAnnihilationService {
       }
     }
     Path farkDir = preferencesService.getFafLogDirectory();
-    oaLaunchServer = new OaLaunchServer(oaExe, prefs.getInstalledPath(), prefs.getOaExtraArgs(),
+    oaLaunchServer = new OaLaunchServer(oaExe, prefs.getInstalledPath(), oaArgs(prefs.getOaExtraArgs()),
         gameId -> preferencesService.getNewLogFile("oa", gameId), farkDir, mode);
     this.launchServerPort = oaLaunchServer.start();
   }
@@ -490,7 +506,7 @@ public class TotalAnnihilationService {
       Path oaExe = oaInstallationService.ensureExecutable(modTechnical).join();
       oaProfileInstaller.ensureInstalled(modTechnical, prefs.getInstalledPath());
       return launch(prefs.getInstalledPath(), OaCommands.offline(oaExe, prefs.getInstalledPath(),
-          true, prefs.getOaExtraArgs()));
+          true, oaArgs(prefs.getOaExtraArgs())));
     }
     startLaunchServer(modTechnical, 0);
 
@@ -572,7 +588,8 @@ public class TotalAnnihilationService {
         return launch(prefs.getInstalledPath(), OaCommands.playDemo(oaExe, prefs.getInstalledPath(), demo,
             prefs.getOaExtraArgs()));
       }
-      if (!Files.isRegularFile(prefs.getInstalledExePath())) {
+      // on macOS there is no TotalA.exe to fall back to
+      if (com.sun.jna.Platform.isMac() || !Files.isRegularFile(prefs.getInstalledExePath())) {
         throw new IOException("Open Annihilation cannot play this replay: " + refusal);
       }
       // The mod install also holds a working TotalA.exe: let the Cavedog stack play it
@@ -618,13 +635,13 @@ public class TotalAnnihilationService {
    */
   private void freePort47624(boolean openAnnihilation) {
     try {
-      if (org.bridj.Platform.isLinux()) {
+      if (com.sun.jna.Platform.isLinux() || com.sun.jna.Platform.isMac()) {
         for (String executable : openAnnihilation ? List.of("gpgnet4ta") : List.of("dplaysvr.exe", "gpgnet4ta")) {
           ProcessBuilder processBuilder = new ProcessBuilder();
           processBuilder.command(List.of("killall", executable));
           OsUtils.startDiscardingOutput(processBuilder).waitFor();
         }
-      } else if (org.bridj.Platform.isWindows()) {
+      } else if (com.sun.jna.Platform.isWindows()) {
         for (String executable : List.of("gpgnet4ta.exe")) {
           ProcessBuilder processBuilder = new ProcessBuilder();
           processBuilder.command(List.of("taskkill", "/F", "/IM", executable));

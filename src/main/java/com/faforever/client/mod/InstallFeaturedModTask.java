@@ -19,6 +19,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.config.ConfigurableBeanFactory;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
+import org.springframework.util.FileSystemUtils;
 
 import javax.inject.Inject;
 import java.io.BufferedInputStream;
@@ -29,15 +30,19 @@ import java.io.RandomAccessFile;
 import java.lang.invoke.MethodHandles;
 import java.net.URL;
 import java.net.URLConnection;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static com.faforever.client.task.CompletableTask.Priority.HIGH;
 import static com.faforever.client.util.LinkOrCopy.hardLinkOrCopy;
@@ -178,11 +183,11 @@ public class InstallFeaturedModTask extends CompletableTask<Path> {
     else {
       for (FeaturedModInstallFolders folders : featuredModInstallSpecs.getFolders()) {
         if (folders.getPlatforms() == null || folders.getPlatforms().isEmpty() ||
-            (folders.getPlatforms().contains("win7") && org.bridj.Platform.isWindows7()) ||
-            (folders.getPlatforms().contains("win8") && org.bridj.Platform.isWindows()) ||
-            (folders.getPlatforms().contains("win10") && org.bridj.Platform.isWindows()) ||
-            (folders.getPlatforms().contains("linux") && org.bridj.Platform.isLinux()) ||
-            (folders.getPlatforms().contains("mac") && org.bridj.Platform.isMacOSX())) {
+            (folders.getPlatforms().contains("win7") && org.apache.commons.lang3.SystemUtils.IS_OS_WINDOWS_7) ||
+            (folders.getPlatforms().contains("win8") && com.sun.jna.Platform.isWindows()) ||
+            (folders.getPlatforms().contains("win10") && com.sun.jna.Platform.isWindows()) ||
+            (folders.getPlatforms().contains("linux") && com.sun.jna.Platform.isLinux()) ||
+            (folders.getPlatforms().contains("mac") && com.sun.jna.Platform.isMac())) {
           extractFeaturedModFiles(downloadTarget, folders.getRegex());
         }
       }
@@ -247,7 +252,45 @@ public class InstallFeaturedModTask extends CompletableTask<Path> {
     }
   }
 
-  private void extractFeaturedModFiles(Path archive, String filesRegex) throws IOException {
+  /** The 7-Zip library has no build for Apple silicon. The tar of macOS reads the same archives: zip, 7z and rar. */
+  private void extractFeaturedModFilesOnMac(Path archive, String filesRegex) throws IOException, InterruptedException {
+    logger.info("[extractFeaturedModFilesOnMac] with regex={}", filesRegex);
+    Pattern pattern = Pattern.compile(filesRegex);
+    Path extracted = Files.createTempDirectory("taf-mod");
+    try {
+      ProcessBuilder tar = new ProcessBuilder("/usr/bin/tar", "-xf", archive.toAbsolutePath().toString(), "-C", extracted.toString())
+          .redirectErrorStream(true);
+      // Without this, tar rejects file names with accents
+      tar.environment().put("LC_ALL", "en_US.UTF-8");
+      Process process = tar.start();
+      String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+      if (process.waitFor() != 0) {
+        throw new IOException("Error extracting archive " + archive + ": " + output);
+      }
+
+      List<Path> files;
+      try (Stream<Path> tree = Files.walk(extracted)) {
+        files = tree.filter(Files::isRegularFile).collect(Collectors.toList());
+      }
+      for (Path file : files) {
+        Matcher matcher = pattern.matcher(extracted.relativize(file).toString().replace('\\', '/'));
+        if (matcher.find()) {
+          Path dest = targetPath.resolve(matcher.group(1));
+          logger.info("[extractFeaturedModFilesOnMac] extracting {} to {}", file, dest);
+          Files.createDirectories(dest.getParent());
+          Files.move(file, dest, StandardCopyOption.REPLACE_EXISTING);
+        }
+      }
+    } finally {
+      FileSystemUtils.deleteRecursively(extracted);
+    }
+  }
+
+  private void extractFeaturedModFiles(Path archive, String filesRegex) throws IOException, InterruptedException {
+    if (com.sun.jna.Platform.isMac()) {
+      extractFeaturedModFilesOnMac(archive, filesRegex);
+      return;
+    }
     RandomAccessFile randomAccessFile = new RandomAccessFile(archive.toFile(), "r");
     RandomAccessFileInStream randomAccessFileStream = new RandomAccessFileInStream(randomAccessFile);
     IInArchive inArchive = SevenZip.openInArchive(null, randomAccessFileStream);

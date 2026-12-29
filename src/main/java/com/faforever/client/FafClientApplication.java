@@ -1,6 +1,7 @@
 package com.faforever.client;
 
 import ch.micheljung.fxwindow.FxStage;
+import ch.micheljung.fxwindow.MacStage;
 import com.faforever.client.config.ClientProperties;
 import com.faforever.client.fx.JavaFxUtil;
 import com.faforever.client.fx.PlatformService;
@@ -15,6 +16,7 @@ import com.faforever.client.preferences.PreferencesService;
 import com.faforever.client.theme.UiService;
 import com.faforever.client.ui.StageHolder;
 import com.faforever.client.ui.taskbar.WindowsTaskbarProgressUpdater;
+import com.faforever.client.update.MacAppUpdater;
 import com.faforever.client.util.WindowsUtil;
 import com.github.nocatch.NoCatch.NoCatchRunnable;
 import javafx.application.Application;
@@ -77,11 +79,11 @@ public class FafClientApplication extends Application {
   private static String[] getAdditionalProfiles() {
     List<String> additionalProfiles = new ArrayList<>();
 
-    if (org.bridj.Platform.isWindows()) {
+    if (com.sun.jna.Platform.isWindows()) {
       additionalProfiles.add(PROFILE_WINDOWS);
-    } else if (org.bridj.Platform.isLinux()) {
+    } else if (com.sun.jna.Platform.isLinux()) {
       additionalProfiles.add(PROFILE_LINUX);
-    } else if (org.bridj.Platform.isMacOSX()) {
+    } else if (com.sun.jna.Platform.isMac()) {
       additionalProfiles.add(PROFILE_MAC);
     }
     return additionalProfiles.toArray(new String[0]);
@@ -89,7 +91,7 @@ public class FafClientApplication extends Application {
 
   @Override
   public void init() {
-    if (org.bridj.Platform.isWindows() && WindowsUtil.isAdmin()) {
+    if (com.sun.jna.Platform.isWindows() && WindowsUtil.isAdmin()) {
       CountDownLatch waitForUserInput = new CountDownLatch(1);
       JavaFxUtil.runLater(() -> {
         Alert alert = new Alert(AlertType.WARNING, "Please don't run the client as admin. Because if you do you might need to delete C:\\ProgramData\\TAForever to be able to run it as a normal user again. Do you want to ignore the warning and continue?", ButtonType.YES, ButtonType.NO);
@@ -129,6 +131,10 @@ public class FafClientApplication extends Application {
     // completed regardless, leaving the user logged in behind the notice. Any
     // future reinstatement must not log in before that gate has been evaluated.
 
+    if (com.sun.jna.Platform.isMac()) {
+      MacAwt.loadNow();
+    }
+
     StageHolder.setStage(stage);
     FxStage fxStage = FxStage.configure(stage)
         .withSceneFactory(parent -> applicationContext.getBean(UiService.class).createScene(parent))
@@ -157,6 +163,7 @@ public class FafClientApplication extends Application {
     MainController controller = uiService.loadFxml("theme/main.fxml");
     controller.setFxStage(fxStage);
     controller.display();
+    MacAppUpdater.confirmStartup();
   }
 
   private void closeMainWindow(WindowEvent event) {
@@ -181,6 +188,13 @@ public class FafClientApplication extends Application {
   public void stop() throws Exception {
     applicationContext.close();
     super.stop();
+
+    if (com.sun.jna.Platform.isMac()) {
+      // Until the last thread has ended, macOS still shows the menus and sends messages such as "the application is
+      // being hidden". JavaFX has let go of the JVM by then and crashes on them, so it must no longer receive any.
+      MacStage.send(MacStage.application(), "setDelegate:", (Object) null);
+      MacStage.send(MacStage.application(), "setMainMenu:", (Object) null);
+    }
 
     Thread timeoutThread = new Thread(() -> {
       try {

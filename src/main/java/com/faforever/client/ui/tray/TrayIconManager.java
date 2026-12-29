@@ -78,7 +78,7 @@ public class TrayIconManager implements InitializingBean {
         throw new IllegalStateException("No delta nor new value is available");
       }
 
-      if (badgeCount >= 1 && org.bridj.Platform.isWindows()
+      if (badgeCount >= 1 && com.sun.jna.Platform.isWindows()
           && (gameService.getCurrentGame() == null || gameService.getCurrentGameStatus() == GameStatus.STAGING)
           && !StageHolder.getStage().isFocused()
           && (pendingFlashTask == null || pendingFlashTask.getFuture().isDone())) {

@@ -1,5 +1,7 @@
 package com.faforever.client.fa.oa;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Locale;
 
 /**
@@ -41,6 +43,17 @@ public final class OaPlatform {
   public static boolean isMac() {
     String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
     return os.contains("mac") || os.contains("darwin");
+  }
+
+  /**
+   * The executable of {@code path}. On macOS the player can only pick {@code Open Annihilation.app}, a folder, so that
+   * stands for the program inside it; any other path is returned as it is.
+   */
+  public static Path resolveExecutable(Path path) {
+    if (path.getFileName() != null && path.getFileName().toString().endsWith(".app") && Files.isDirectory(path)) {
+      return path.resolve("Contents").resolve("MacOS").resolve("open-annihilation");
+    }
+    return path;
   }
 
   /** File name of the OA executable inside a release zip. */

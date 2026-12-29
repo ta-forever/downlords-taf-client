@@ -7,6 +7,7 @@ import com.faforever.client.game.Game;
 import com.faforever.client.game.GameDetailController;
 import com.faforever.client.game.GameService;
 import com.faforever.client.theme.UiService;
+import com.faforever.client.ui.StageHolder;
 import javafx.scene.Node;
 import org.springframework.beans.factory.DisposableBean;
 import javafx.scene.control.Label;
@@ -80,6 +81,11 @@ public class GamePopoutController implements Controller<Node>, DisposableBean {
         .apply();
 
     Stage stage = fxStage.getStage();
+    // On macOS a window that belongs to the main window opens as a window over it, even when the main window is full
+    // screen. On its own it would take the whole screen.
+    if (com.sun.jna.Platform.isMac()) {
+      stage.initOwner(StageHolder.getStage());
+    }
     stage.show();
   }
 

@@ -126,6 +126,8 @@ public class SettingsController implements Controller<Node> {
   public Toggle randomColorsToggle;
   public Toggle defaultColorsToggle;
   public CheckBox hideFoeToggle;
+  public javafx.scene.layout.GridPane openFullScreenPane;
+  public CheckBox openFullScreenToggle;
   public CheckBox showToxicityToggle;
   public CheckBox showJoinLeaveMessagesToggle;
   public CheckBox forceRelayToggle;
@@ -425,6 +427,9 @@ public class SettingsController implements Controller<Node> {
     showFriendFoeInTeamCardsToggle.selectedProperty().bindBidirectional(preferences.showFriendFoeInTeamCardsProperty());
     updateGameLocationTable();
 
+    openFullScreenPane.setVisible(com.sun.jna.Platform.isMac());
+    openFullScreenPane.setManaged(com.sun.jna.Platform.isMac());
+    openFullScreenToggle.selectedProperty().bindBidirectional(preferences.getMainWindow().openFullScreenProperty());
     backgroundImageLocation.textProperty().bindBidirectional(preferences.getMainWindow().backgroundImagePathProperty(), PATH_STRING_CONVERTER);
 
     autoChannelListView.setSelectionModel(new NoSelectionModel<>());

@@ -90,6 +90,9 @@ import static java.util.Collections.singletonList;
 @RequiredArgsConstructor
 public class ReplayService implements InitializingBean {
 
+  @VisibleForTesting
+  boolean inGameReplaySupported = !com.sun.jna.Platform.isMac();
+
   private static final Logger logger = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
 
   /**
@@ -268,7 +271,19 @@ public class ReplayService implements InitializingBean {
   }
 
 
+  /** replayer.exe reads a replay's details and streams live games: the macOS build does not have it. */
+  private boolean refuseInGameReplay() {
+    if (inGameReplaySupported) {
+      return false;
+    }
+    notificationService.addImmediateWarnNotification("mac.inGameReplayNotSupported");
+    return true;
+  }
+
   public void runLiveReplay(Game game) {
+    if (refuseInGameReplay()) {
+      return;
+    }
     // Obtain a signed watch ticket from the lobby so the watch session is
     // attributed server-side and participants are blocked from watching their
     // own game. The ticket rides the taflive:// URI to the replay server.
@@ -342,6 +357,9 @@ public class ReplayService implements InitializingBean {
             notificationService.addImmediateErrorNotification(throwable, "replayCouldNotBeStarted", replay.getId());
             return null;
           });
+      return;
+    }
+    if (refuseInGameReplay()) {
       return;
     }
     downloadReplay(replay.getId())
@@ -478,6 +496,9 @@ public class ReplayService implements InitializingBean {
   }
 
   private void runTadaReplayInGame(ShowTadaReplayEvent event) throws MalformedURLException, UnsupportedEncodingException {
+    if (refuseInGameReplay()) {
+      return;
+    }
 
     Path downloadPath = preferencesService.getCacheDirectory().resolve("replays").resolve(event.getFilename());
 

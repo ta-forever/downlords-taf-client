@@ -27,6 +27,10 @@ public class FileOpeningHandler implements ApplicationRunner, InitializingBean {
 
   @Override
   public void afterPropertiesSet() {
+    if (com.sun.jna.Platform.isMac()) {
+      // install4j listens through java.awt.Desktop here, which is headless beside JavaFX on macOS
+      return;
+    }
     log.debug("Registering file opening handler: {}", this.getClass().getName());
     StartupNotification.registerStartupListener(this::onStartup);
   }

@@ -66,6 +66,12 @@ public class HotfixService {
   private static final int HTTP_FOLLOW_LIMIT = 5;
 
   /**
+   * The official release this code is based on, for builds made without a version number: repairs of mod files have to
+   * know how old the code is. To be raised with the code.
+   */
+  static final String OFFICIAL_BASE_VERSION = "2026.12.29";
+
+  /**
    * Names of native binaries that {@link TotalAnnihilationService#resolveNativeBinary(String)}
    * will shadow with copies from {@link TotalAnnihilationService#getHotfixBinDir()}. Anything
    * with one of these names left behind by a previous hotfix run silently overrides the freshly
@@ -167,7 +173,8 @@ public class HotfixService {
     if (modTechnical == null) {
       return true;
     }
-    if (Version.isSnapshotBuild()) {
+    // Mod files are data of the game, not parts of this application: they are repaired on macOS too
+    if (Version.isSnapshotBuild() && !isMac()) {
       log.info("[hotfix] running snapshot build ({}); skipping mod-file hotfixes for {}",
           Version.getCurrentVersion(), modTechnical);
       return true;
@@ -264,7 +271,7 @@ public class HotfixService {
   }
 
   private boolean applyModFileHotfix(Hotfix h, String modTechnical) throws IOException {
-    HotfixPlatform p = pickPlatform(h);
+    HotfixPlatform p = pickModFilePlatform(h);
     if (p == null) {
       log.info("[hotfix:{}] no platform entry for current host OS, skipping", safeId(h));
       return true;
@@ -277,7 +284,7 @@ public class HotfixService {
       log.warn("[hotfix:{}] mod-file hotfix missing modTechnical", safeId(h));
       return true;
     }
-    String running = Version.getCurrentVersion();
+    String running = Version.isSnapshotBuild() ? OFFICIAL_BASE_VERSION : Version.getCurrentVersion();
     if (isObsolete(h, running) || !isApplicable(h, running)) {
       return true;
     }
@@ -288,7 +295,9 @@ public class HotfixService {
       log.debug("[hotfix:{}] mod {} not installed, skipping", h.getId(), modTechnical);
       return true;
     }
-    Path target = taPrefs.getInstalledPath().resolve(p.getTargetFile());
+    // Never outside the mod's folder, whatever the remote configuration says
+    Path modDir = taPrefs.getInstalledPath().toAbsolutePath().normalize();
+    Path target = safeResolve(modDir, p.getTargetFile());
     if (!Files.isRegularFile(target)) {
       log.debug("[hotfix:{}] {} missing in mod {}, skipping", h.getId(), p.getTargetFile(), modTechnical);
       return true;
@@ -384,14 +393,30 @@ public class HotfixService {
     }
   }
 
+  /**
+   * TAF writes no "mac" entry for mod files. The game files are Windows ones wherever they are played, and Mac players
+   * meet Windows players, so the Windows repair is the one that keeps them in step.
+   */
+  private HotfixPlatform pickModFilePlatform(Hotfix h) {
+    HotfixPlatform own = pickPlatform(h);
+    if (own != null || !isMac() || h.getPlatforms() == null) {
+      return own;
+    }
+    return h.getPlatforms().get("windows");
+  }
+
+  boolean isMac() {
+    return com.sun.jna.Platform.isMac();
+  }
+
   /** Picks the per-host-OS platform sub-object, or null if none defined for this host. */
   private HotfixPlatform pickPlatform(Hotfix h) {
     Map<String, HotfixPlatform> platforms = h.getPlatforms();
     if (platforms == null || platforms.isEmpty()) return null;
     String key;
-    if (org.bridj.Platform.isWindows()) key = "windows";
-    else if (org.bridj.Platform.isLinux()) key = "linux";
-    else if (org.bridj.Platform.isMacOSX()) key = "mac";
+    if (com.sun.jna.Platform.isWindows()) key = "windows";
+    else if (com.sun.jna.Platform.isLinux()) key = "linux";
+    else if (com.sun.jna.Platform.isMac()) key = "mac";
     else return null;
     return platforms.get(key);
   }
@@ -516,7 +541,7 @@ public class HotfixService {
         // ZIP doesn't carry POSIX mode bits in a portable way (the Unix-ext does, but the
         // gpgnet4ta release zip doesn't use it). Mark Linux-host targets executable
         // unconditionally — same workaround the gradle build uses for faf-uid.
-        if (!org.bridj.Platform.isWindows()) {
+        if (!com.sun.jna.Platform.isWindows()) {
           resolved.toFile().setExecutable(true, false);
         }
       }

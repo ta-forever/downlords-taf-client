@@ -17,16 +17,21 @@ public class WindowPrefs {
   private final IntegerProperty width;
   private final IntegerProperty height;
   private final BooleanProperty maximized;
+  private final BooleanProperty openFullScreen;
   private final DoubleProperty x;
   private final DoubleProperty y;
   private final ObjectProperty<Path> backgroundImagePath;
 
   public WindowPrefs() {
-    this.width = new SimpleIntegerProperty(800);
-    this.height = new SimpleIntegerProperty(600);
+    // The macOS title bar takes some of the height: 600 would cut the bottom of the login screen.
+    // Below 1400, the main menu overlaps itself in some languages.
+    boolean isMac = com.sun.jna.Platform.isMac();
+    this.width = new SimpleIntegerProperty(isMac ? 1400 : 800);
+    this.height = new SimpleIntegerProperty(isMac ? 820 : 600);
     x = new SimpleDoubleProperty(-1d);
     y = new SimpleDoubleProperty(-1d);
     maximized = new SimpleBooleanProperty();
+    openFullScreen = new SimpleBooleanProperty();
     backgroundImagePath = new SimpleObjectProperty<>();
   }
 
@@ -64,6 +69,18 @@ public class WindowPrefs {
 
   public BooleanProperty maximizedProperty() {
     return maximized;
+  }
+
+  public boolean getOpenFullScreen() {
+    return openFullScreen.get();
+  }
+
+  public void setOpenFullScreen(boolean openFullScreen) {
+    this.openFullScreen.set(openFullScreen);
+  }
+
+  public BooleanProperty openFullScreenProperty() {
+    return openFullScreen;
   }
 
   public double getX() {

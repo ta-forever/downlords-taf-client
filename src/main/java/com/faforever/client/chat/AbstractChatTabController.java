@@ -474,16 +474,33 @@ public abstract class AbstractChatTabController implements Controller<Tab> {
 
   private void loadChatContainer() {
     try (Reader reader = new InputStreamReader(uiService.getThemeFileUrl(CHAT_CONTAINER).openStream())) {
-      String chatContainerHtml = CharStreams.toString(reader)
-          .replace("{chat-container-js}", CHAT_JS_RESOURCE.getURL().toExternalForm())
-          .replace("{auto-linker-js}", AUTOLINKER_JS_RESOURCE.getURL().toExternalForm())
-          .replace("{jquery-js}", JQUERY_JS_RESOURCE.getURL().toExternalForm())
-          .replace("{jquery-highlight-js}", JQUERY_HIGHLIGHT_JS_RESOURCE.getURL().toExternalForm());
+      String chatContainerHtml = CharStreams.toString(reader);
+      chatContainerHtml = insertScript(chatContainerHtml, "{chat-container-js}", CHAT_JS_RESOURCE);
+      chatContainerHtml = insertScript(chatContainerHtml, "{auto-linker-js}", AUTOLINKER_JS_RESOURCE);
+      chatContainerHtml = insertScript(chatContainerHtml, "{jquery-js}", JQUERY_JS_RESOURCE);
+      chatContainerHtml = insertScript(chatContainerHtml, "{jquery-highlight-js}", JQUERY_HIGHLIGHT_JS_RESOURCE);
 
       engine.loadContent(chatContainerHtml);
     } catch (IOException e) {
       throw new RuntimeException(e);
     }
+  }
+
+  /**
+   * Puts a script into the page itself. The WebView of JavaFX 21 silently refuses to load scripts from inside a JAR into
+   * a page given as text; without them no chat message can be rendered. A theme that refers to a script in another way
+   * than the default one still gets its URL.
+   */
+  static String insertScript(String html, String placeholder, org.springframework.core.io.Resource script) throws IOException {
+    String tag = "<script src=\"" + placeholder + "\"></script>";
+    // Only macOS runs JavaFX 21: the other systems keep loading the scripts by their address
+    if (com.sun.jna.Platform.isMac() && html.contains(tag)) {
+      try (Reader reader = new InputStreamReader(script.getInputStream(), java.nio.charset.StandardCharsets.UTF_8)) {
+        String code = CharStreams.toString(reader).replace("</script", "<\\/script");
+        html = html.replace(tag, "<script>" + code + "</script>");
+      }
+    }
+    return html.replace(placeholder, script.getURL().toExternalForm());
   }
 
   private void configureBrowser(WebView messagesWebView) {

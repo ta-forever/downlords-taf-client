@@ -403,6 +403,10 @@ public class TeamMatchmakingService {
   }
 
   private boolean ensureValidGamePath(String modTechnical) {
+    if (preferencesService.isUnplayableOnMac(modTechnical)) {
+      notificationService.addImmediateWarnNotification("mac.modNotSupported", modTechnical);
+      return false;
+    }
     if (!preferencesService.isGameExeValid(modTechnical)) {
       eventBus.post(new MissingGamePathEvent(true, modTechnical));
       return false;

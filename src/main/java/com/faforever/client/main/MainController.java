@@ -148,6 +148,8 @@ public class MainController implements Controller<Node> {
   Popup persistentNotificationsPopup;
   private NavigationItem currentItem;
   private FxStage fxStage;
+  /** Null except on macOS. */
+  private MacMenuBar macMenuBar;
   private DiscordSelectionMenuController discordSelectionMenuController;
 
 
@@ -424,6 +426,10 @@ public class MainController implements Controller<Node> {
     int width = mainWindowPrefs.getWidth();
     int height = mainWindowPrefs.getHeight();
 
+    boolean isMac = com.sun.jna.Platform.isMac();
+    if (isMac) {
+      width = (int) Math.min(width, Screen.getPrimary().getVisualBounds().getWidth());
+    }
     stage.setMinWidth(10);
     stage.setMinHeight(10);
     stage.setWidth(width);
@@ -431,14 +437,26 @@ public class MainController implements Controller<Node> {
     stage.show();
 
     hideSplashScreen();
+    if (isMac) {
+      macMenuBar = new MacMenuBar(stage, i18n, this::onSettingsSelected, this::onLinksAndHelp, this::onRevealLogFolder);
+      // The space kept for window buttons in the top right corner is not needed: they are on the left
+      javafx.scene.layout.HBox.setMargin(rightMenuPane, new javafx.geometry.Insets(0, 10, 0, 0));
+    }
     enterLoggedOutState();
 
     JavaFxUtil.assertApplicationThread();
-    stage.setMaximized(mainWindowPrefs.getMaximized());
+    // A Mac player can ask for full screen (below). The window is then not maximized first, so that leaving full screen
+    // gives back a window of the size the player left it.
+    boolean openFullScreen = isMac && mainWindowPrefs.getOpenFullScreen();
+    stage.setMaximized(!openFullScreen && mainWindowPrefs.getMaximized());
     if (!stage.isMaximized()) {
       setWindowPosition(stage, mainWindowPrefs);
     }
     registerWindowListeners();
+    if (openFullScreen) {
+      // Later, once the window is on screen
+      javafx.application.Platform.runLater(ch.micheljung.fxwindow.MacStage::enterFullScreen);
+    }
     notificationService.flushPendingImmediateNotifications();
   }
 
@@ -448,11 +466,23 @@ public class MainController implements Controller<Node> {
     int width = mainWindowPrefs.getWidth();
     int height = mainWindowPrefs.getHeight();
     ObservableList<Screen> screensForRectangle = Screen.getScreensForRectangle(x, y, width, height);
-    if (screensForRectangle.isEmpty()) {
+    // True at the first start too, when x and y are -1
+    boolean cutOffOnMac = com.sun.jna.Platform.isMac() && screensForRectangle.stream()
+        .noneMatch(screen -> screen.getVisualBounds().contains(x, y, stage.getWidth(), stage.getHeight()));
+    if (screensForRectangle.isEmpty() || cutOffOnMac) {
       JavaFxUtil.centerOnScreen(stage);
+      mainWindowPrefs.setX(stage.getX());
+      mainWindowPrefs.setY(stage.getY());
     } else {
       stage.setX(x);
       stage.setY(y);
+    }
+  }
+
+  /** The window takes the minimum size of its content. Smaller than this, the login screen is cut off. */
+  private static void setMinSizeOnMac(Pane content) {
+    if (com.sun.jna.Platform.isMac()) {
+      content.setMinSize(800, 740);
     }
   }
 
@@ -460,35 +490,39 @@ public class MainController implements Controller<Node> {
     fxStage.getStage().setTitle(i18n.get("login.title"));
 
     LoginController loginController = uiService.loadFxml("theme/login.fxml");
+    setMinSizeOnMac(loginController.getRoot());
     fxStage.setContent(loginController.getRoot());
     loginController.display();
 
     fxStage.getNonCaptionNodes().clear();
+    if (macMenuBar != null) {
+      macMenuBar.setLoggedIn(false);
+    }
   }
 
   private void registerWindowListeners() {
     Stage stage = fxStage.getStage();
     final WindowPrefs mainWindowPrefs = preferencesService.getPreferences().getMainWindow();
     JavaFxUtil.addListener(stage.heightProperty(), (observable, oldValue, newValue) -> {
-      if (!stage.isMaximized()) {
+      if (!stage.isMaximized() && !stage.isFullScreen()) {
         mainWindowPrefs.setHeight(newValue.intValue());
         preferencesService.storeInBackground();
       }
     });
     JavaFxUtil.addListener(stage.widthProperty(), (observable, oldValue, newValue) -> {
-      if (!stage.isMaximized()) {
+      if (!stage.isMaximized() && !stage.isFullScreen()) {
         mainWindowPrefs.setWidth(newValue.intValue());
         preferencesService.storeInBackground();
       }
     });
     JavaFxUtil.addListener(stage.xProperty(), observable -> {
-      if (!stage.isMaximized()) {
+      if (!stage.isMaximized() && !stage.isFullScreen()) {
         mainWindowPrefs.setX(stage.getX());
         preferencesService.storeInBackground();
       }
     });
     JavaFxUtil.addListener(stage.yProperty(), observable -> {
-      if (!stage.isMaximized()) {
+      if (!stage.isMaximized() && !stage.isFullScreen()) {
         mainWindowPrefs.setY(stage.getY());
         preferencesService.storeInBackground();
       }
@@ -496,7 +530,8 @@ public class MainController implements Controller<Node> {
     JavaFxUtil.addListener(stage.maximizedProperty(), observable -> {
       mainWindowPrefs.setMaximized(stage.isMaximized());
       preferencesService.storeInBackground();
-      if (!stage.isMaximized()) {
+      // macOS puts the window back where it was by itself
+      if (!stage.isMaximized() && !com.sun.jna.Platform.isMac()) {
         setWindowPosition(stage, mainWindowPrefs);
       }
     });
@@ -525,9 +560,13 @@ public class MainController implements Controller<Node> {
     Stage stage = StageHolder.getStage();
     stage.setTitle(mainWindowTitle);
 
+    setMinSizeOnMac(mainRoot);
     fxStage.setContent(getRoot());
     fxStage.getNonCaptionNodes().setAll(leftMenuPane, rightMenuPane, navigationDropdown);
     fxStage.setTitleBar(mainHeaderPane);
+    if (macMenuBar != null) {
+      macMenuBar.setLoggedIn(true);
+    }
 
     applicationEventPublisher.publishEvent(new LoggedInEvent());
     openStartTab();
@@ -606,7 +645,11 @@ public class MainController implements Controller<Node> {
 
   public void onRevealGamePaths() {
     preferencesService.getPreferences().getTotalAnnihilationAllMods().forEach(
-        (prefs) -> this.platformService.reveal(prefs.getInstalledExePath())
+        (prefs) -> {
+          if (prefs.getInstalledExePath() != null) {
+            this.platformService.reveal(prefs.getInstalledExePath());
+          }
+        }
     );
   }
 

@@ -121,7 +121,7 @@ if (javafxPlatform == "unspecified") {
       project.ext.javafxPlatform = "linux"
       break
     case OperatingSystem.MAC_OS:
-      project.ext.javafxPlatform = "mac"
+      project.ext.javafxPlatform = System.getProperty("os.arch") == "aarch64" ? "mac-aarch64" : "mac"
       break
     case OperatingSystem.WINDOWS:
       project.ext.javafxPlatform = "win"
@@ -203,6 +203,7 @@ compileTestJava {
   include '**/util/ClientUserAgentTest.java'
   // Self-contained Ed25519 update-signature verifier test (no broken siblings in update/).
   include '**/update/UpdateSignatureVerifierTest.java'
+  include '**/update/MacAppUpdaterTest.java'
   // Watch-in-browser live viewer: watch menu, viewer URL composition, local asset server (Contract A).
   include '**/vault/replay/WatchButtonControllerTest.java'
   // Encrypted local demo recovery: decrypts a fixture produced by the Delphi recorder itself,
@@ -239,6 +240,11 @@ compileTestJava {
   include '**/chat/ChatControllerTest.java'
   // Pins that an ICE adapter that ignores quit is killed: a leftover one breaks the next game's connections.
   include '**/fa/relay/ice/IceAdapterImplTest.java'
+  // macOS: calls the player back when a game is full or starts.
+  include '**/fx/MacAttentionTest.java'
+  include '**/fa/OaFullScreenArgsTest.java'
+  // TAF's repairs of mod files reach a macOS build.
+  include '**/update/HotfixServiceMacTest.java'
   // Open Annihilation engine support: policy, command lines, installer, launch-server protocol.
   include '**/fa/oa/**'
   // Library mods (OA Library games): discovery over temp folders and canned --list-content output, .oalaunch writer, commands.
@@ -254,6 +260,8 @@ compileTestJava {
   include '**/game/StagingUpdateRatingTypeTest.java'
   // Install dialog: the Open Annihilation engine section is shown only when the server offers it for the mod.
   include '**/mod/FeaturedModInstallControllerEngineTest.java'
+  // Mod installation on macOS, where the 7-Zip library has no Apple silicon build.
+  include '**/mod/InstallFeaturedModTaskMacTest.java'
   // Engine updates setting: saved TAF_MANAGED/EXISTING preferences migrate to TAF/OWN_INSTALL.
   include '**/preferences/EngineUpdatesMigrationTest.java'
   include '**/assetserver/**'
@@ -397,6 +405,7 @@ task buildInstall4jMediaFiles(type: Install4jTask) {
       buildIds = [331]
       break
     case "mac":
+    case "mac-aarch64":
       //mediaTypes = ['macos', 'macosFolder', 'macosArchive', 'macosFolderArchive']
       buildIds = []
       break
@@ -434,6 +443,11 @@ def uidPlatform = ""
 def gpgnetPlatforms = []
 def tafPlatform = ""
 
+def isMac = javafxPlatform.contains("mac")
+def uidVersion = isMac ? faf_uid_version_mac : faf_uid_version
+def gpgnetVersion = isMac ? gpgnet4ta_version_mac : gpgnet4ta_version
+def toolboxVersion = isMac ? taftoolbox_version_mac : taftoolbox_version
+
 if (javafxPlatform.contains("linux")) {
   uidPlatform = "linux64"
   gpgnetPlatforms = ["ubuntu-focal-x64", "win-x86"]
@@ -446,13 +460,21 @@ if (javafxPlatform.contains("linux")) {
   uidPlatform = "win64"
   gpgnetPlatforms = ["win-x86"]
   tafPlatform = "win-x86"
+} else if (javafxPlatform.contains("mac") && javafxPlatform.contains("aarch64")) {
+  uidPlatform = "macos-arm64"
+  gpgnetPlatforms = ["macos-arm64"]
+  tafPlatform = "macos-arm64"
+} else if (javafxPlatform.contains("mac")) {
+  // faf-uid, gpgnet4ta and taftoolbox are not released for Intel Macs. The client builds without them
+  uidPlatform = null
+  tafPlatform = null
 } else {
   throw new GradleException("Unsupported platform: $javafxPlatform")
 }
 
 task downloadFafUid(type: Download) {
   group "native dependencies"
-  src "https://github.com/ta-forever/uid/releases/download/${faf_uid_version}/faf-uid-${uidPlatform}.zip"
+  src "https://github.com/ta-forever/uid/releases/download/${uidVersion}/faf-uid-${uidPlatform}.zip"
   dest file("${buildDir}/resources/faf-uid-${uidPlatform}.zip")
   onlyIfNewer true
 }
@@ -462,7 +484,7 @@ task extractFafUid(type: Copy, dependsOn: [downloadFafUid]) {
   from zipTree("${buildDir}/resources/faf-uid-${uidPlatform}.zip")
   into file("${buildDir}/resources/native")
   doLast {
-    if (uidPlatform.contains("linux")) {
+    if (uidPlatform.contains("linux") || uidPlatform.contains("macos")) {
       file("${buildDir}/resources/native/faf-uid").setExecutable(true, false)
     }
   }
@@ -477,7 +499,7 @@ gpgnetPlatforms.each { platform ->
   tasks.register(downloadTaskName, Download) {
     group = "native dependencies"
     // src "https://github.com/ta-forever/gpgnet4ta/releases/download/${gpgnet4ta_version}/gpgnet4ta-${platform}.${ext}"
-    src "https://content.taforever.com/gpgnet4ta/${gpgnet4ta_version}/gpgnet4ta-${platform}.${ext}"
+    src "https://content.taforever.com/gpgnet4ta/${gpgnetVersion}/gpgnet4ta-${platform}.${ext}"
     dest file(archivePath)
     onlyIfNewer true
   }
@@ -493,16 +515,16 @@ gpgnetPlatforms.each { platform ->
 
 task downloadTafToolbox(type: Download) {
   group "native dependencies"
-  def ext = tafPlatform.contains("win") ? "zip" : "tar.gz"
-  src "https://github.com/ta-forever/taftoolbox/releases/download/${taftoolbox_version}/taftoolbox-${tafPlatform}.${ext}"
+  def ext = tafPlatform?.contains("win") ? "zip" : "tar.gz"
+  src "https://github.com/ta-forever/taftoolbox/releases/download/${toolboxVersion}/taftoolbox-${tafPlatform}.${ext}"
   dest file("${buildDir}/resources/taftoolbox-${tafPlatform}.${ext}")
   onlyIfNewer true
 }
 
 task extractTafToolbox(type: Copy, dependsOn: [downloadTafToolbox]) {
   group "native dependencies"
-  def archive = file("${buildDir}/resources/taftoolbox-${tafPlatform}.${tafPlatform.contains('win') ? 'zip' : 'tar.gz'}")
-  from tafPlatform.contains('win') ? zipTree(archive) : tarTree(resources.gzip(archive))
+  def archive = file("${buildDir}/resources/taftoolbox-${tafPlatform}.${tafPlatform?.contains('win') ? 'zip' : 'tar.gz'}")
+  from tafPlatform?.contains('win') ? zipTree(archive) : tarTree(resources.gzip(archive))
   into file("${buildDir}/resources/native")
 }
 
@@ -515,7 +537,13 @@ def gpgnetTasks = gpgnetPlatforms.collectMany { platform ->
 
 tasks.register("downloadNativeDependencies") {
   group = "native dependencies"
-  dependsOn downloadFafUid, extractFafUid, downloadTafToolbox, extractTafToolbox, downloadIceAdapter
+  dependsOn downloadIceAdapter
+  if (uidPlatform != null) {
+    dependsOn downloadFafUid, extractFafUid
+  }
+  if (tafPlatform != null) {
+    dependsOn downloadTafToolbox, extractTafToolbox
+  }
   dependsOn gpgnetTasks
 }
 
@@ -599,7 +627,8 @@ dependencies {
   implementation("io.github.micheljung:jfx-waitomo-theme:0.3.0")
   implementation("org.kitteh.irc:client-lib:8.0.0")
 
-  def javafxVersion = "19"
+  // JavaFX 19 stalls for 5 s at start on current macOS ("Timeout while waiting for app reactivation"); 21 does not
+  def javafxVersion = javafxPlatform.contains("mac") ? "21.0.13.1" : "19"
   implementation("org.openjfx:javafx-base:${javafxVersion}:${javafxPlatform}")
   implementation("org.openjfx:javafx-controls:${javafxVersion}:${javafxPlatform}")
   implementation("org.openjfx:javafx-graphics:${javafxVersion}:${javafxPlatform}")

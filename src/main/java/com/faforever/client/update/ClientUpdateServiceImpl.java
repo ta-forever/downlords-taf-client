@@ -2,6 +2,7 @@ package com.faforever.client.update;
 
 import com.faforever.client.FafClientApplication;
 import com.faforever.client.fx.PlatformService;
+import com.faforever.client.game.GameService;
 import com.faforever.client.i18n.I18n;
 import com.faforever.client.notification.Action;
 import com.faforever.client.notification.NotificationService;
@@ -10,6 +11,7 @@ import com.faforever.client.preferences.PreferencesService;
 import com.faforever.client.task.TaskService;
 import com.faforever.client.user.event.LoggedInEvent;
 import com.google.common.annotations.VisibleForTesting;
+import javafx.application.Platform;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Lazy;
@@ -50,6 +52,12 @@ public class ClientUpdateServiceImpl implements ClientUpdateService {
 
   @VisibleForTesting
   String currentVersion;
+
+  private static class GameRunningException extends InstallerExecutionException {
+    private GameRunningException() {
+      super("Update postponed", new IOException("A game is running"));
+    }
+  }
 
   public static class InstallerExecutionException extends UncheckedIOException {
     public InstallerExecutionException(String message, IOException cause) {
@@ -160,6 +168,10 @@ public class ClientUpdateServiceImpl implements ClientUpdateService {
     } catch (IOException e) {
       throw new InstallerExecutionException("Update signature could not be read", e);
     }
+    if (com.sun.jna.Platform.isMac()) {
+      installMacApp(binaryPath);
+      return;
+    }
     try {
       platformService.setUnixExecutableAndWritableBits(binaryPath);
     } catch (IOException e) {
@@ -174,6 +186,20 @@ public class ClientUpdateServiceImpl implements ClientUpdateService {
     }
   }
 
+  private void installMacApp(Path archive) {
+    // Quitting the client would also end a running game
+    if (applicationContext.getBean(GameService.class).isGameRunning()) {
+      throw new GameRunningException();
+    }
+    try {
+      new MacAppUpdater().install(archive);
+    } catch (IOException e) {
+      throw new InstallerExecutionException("Installation could not be started", e);
+    }
+    // The update script waits for this process to end before replacing the application
+    Platform.exit();
+  }
+
   public DownloadUpdateTask downloadAndInstallInBackground(UpdateInfo updateInfo) {
     DownloadUpdateTask task = applicationContext.getBean(DownloadUpdateTask.class);
     task.setUpdateInfo(updateInfo);
@@ -185,8 +211,11 @@ public class ClientUpdateServiceImpl implements ClientUpdateService {
             log.warn(throwable.getMessage(), throwable.getCause());
           }
           log.warn("Error while downloading client update", throwable);
+          boolean gameRunning = throwable instanceof GameRunningException
+              || throwable.getCause() instanceof GameRunningException;
+          String message = gameRunning ? "clientUpdateGameRunning.notification" : "clientUpdateDownloadFailed.notification";
           notificationService.addNotification(
-              new PersistentNotification(i18n.get("clientUpdateDownloadFailed.notification"), WARN, singletonList(
+              new PersistentNotification(i18n.get(message), WARN, singletonList(
                   new Action(i18n.get("clientUpdateDownloadFailed.retry"), event -> downloadAndInstallInBackground(updateInfo))
               ))
           );

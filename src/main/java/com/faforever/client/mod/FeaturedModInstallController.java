@@ -1,6 +1,7 @@
 package com.faforever.client.mod;
 
 import com.faforever.client.fa.oa.OaInstallationService;
+import com.faforever.client.fa.oa.OaPlatform;
 import com.faforever.client.fa.oa.OaPolicy;
 import com.faforever.client.fa.oa.OaVersion;
 import com.faforever.client.fx.ClickableUrls;
@@ -39,6 +40,7 @@ import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.RadioButton;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
@@ -50,6 +52,7 @@ import javafx.scene.layout.VBox;
 import javafx.stage.DirectoryChooser;
 import javafx.stage.FileChooser;
 import javafx.stage.Modality;
+import javafx.stage.Screen;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
 import javafx.stage.Window;
@@ -100,6 +103,7 @@ public class FeaturedModInstallController implements Controller<Node> {
   public ButtonBar buttonBar;
   public GridPane newInstallParamsGridPane;
   public VBox containerLayout;
+  public ScrollPane containerScrollPane;
   public TextField commandLineTextField;
   public VBox engineBox;
   public VBox oaOptionsBox;
@@ -117,6 +121,9 @@ public class FeaturedModInstallController implements Controller<Node> {
   public Label oaNoWineLabel;
   public ToggleButton downloadLinksButton;
   public TextArea downloadLinksTextArea;
+
+  /** Room for the dialog's title, description, buttons and margins. */
+  private static final double HEIGHT_AROUND_OPTIONS = 280;
 
   private FeaturedMod featuredMod;
   private Optional<CompletableFuture<Path>> installedPathFuture;
@@ -144,8 +151,8 @@ public class FeaturedModInstallController implements Controller<Node> {
     oaExecutableTextField.disableProperty().bind(oaExistingRadioButton.selectedProperty().not());
     oaExecutableButton.disableProperty().bind(oaExistingRadioButton.selectedProperty().not());
     oaModeToggleGroup.selectedToggleProperty().addListener((obs, oldValue, newValue) -> updateOaUpdatesLabel());
-    oaNoWineLabel.setVisible(org.bridj.Platform.isLinux());
-    oaNoWineLabel.setManaged(org.bridj.Platform.isLinux());
+    oaNoWineLabel.setVisible(com.sun.jna.Platform.isLinux());
+    oaNoWineLabel.setManaged(com.sun.jna.Platform.isLinux());
     oaExecutableTextField.textProperty().addListener((obs, oldValue, newValue) -> updateOaStatus());
     oaExistingRadioButton.selectedProperty().addListener((obs, oldValue, newValue) -> updateOaStatus());
 
@@ -163,11 +170,19 @@ public class FeaturedModInstallController implements Controller<Node> {
 
     Scene scene = uiService.createScene(getRoot());
     stage.setScene(scene);
+    // the engine options make the dialog taller than a small screen: scroll them, and keep the buttons in sight
+    containerScrollPane.setMaxHeight(Math.max(200, Screen.getPrimary().getVisualBounds().getHeight() - HEIGHT_AROUND_OPTIONS));
+    oaOptionsBox.visibleProperty().addListener((obs, oldValue, newValue) -> Platform.runLater(this::fitStage));
     stage.show();
 
     // the window does not follow the size of its content by itself
     Stream.of(oaOptionsBox, downloadLinksTextArea).forEach(node ->
         node.managedProperty().addListener((obs, oldValue, newValue) -> stage.sizeToScene()));
+  }
+
+  private void fitStage() {
+    stage.sizeToScene();
+    stage.centerOnScreen();
   }
 
   public void setFeaturedMod(FeaturedMod fm) {
@@ -228,6 +243,7 @@ public class FeaturedModInstallController implements Controller<Node> {
 
     boolean oa = supported && taPrefs.isOpenAnnihilation();
     (oa ? oaRadioButton : cavedogRadioButton).setSelected(true);
+    cavedogRadioButton.setDisable(com.sun.jna.Platform.isMac());
     switch (taPrefs.getOaInstallation()) {
       case OWN_INSTALL -> oaExistingRadioButton.setSelected(true);
       case OPEN_ANNIHILATION -> oaSelfUpdatingRadioButton.setSelected(true);
@@ -256,7 +272,7 @@ public class FeaturedModInstallController implements Controller<Node> {
     }
     Path exe;
     try {
-      exe = Path.of(oaExecutableTextField.getText().trim());
+      exe = OaPlatform.resolveExecutable(Path.of(oaExecutableTextField.getText().trim()));
     } catch (InvalidPathException e) {
       oaStatusLabel.setText(i18n.get("installFeaturedMod.oa.versionUnknown"));
       return;
@@ -291,6 +307,7 @@ public class FeaturedModInstallController implements Controller<Node> {
     }
 
     stage.show();
+    Platform.runLater(this::fitStage);
   }
 
   private void configureAutoUpdateOption(TotalAnnihilationPrefs preferences) {
@@ -397,7 +414,7 @@ public class FeaturedModInstallController implements Controller<Node> {
   private boolean isExistingOaAllowed() {
     Path exe;
     try {
-      exe = Path.of(oaExecutableTextField.getText().trim());
+      exe = OaPlatform.resolveExecutable(Path.of(oaExecutableTextField.getText().trim()));
     } catch (InvalidPathException e) {
       return false;
     }
@@ -414,7 +431,8 @@ public class FeaturedModInstallController implements Controller<Node> {
       boolean existing = oaExistingRadioButton.isSelected();
       taPrefs.setOaInstallation(existing ? EngineUpdates.OWN_INSTALL
           : oaSelfUpdatingRadioButton.isSelected() ? EngineUpdates.OPEN_ANNIHILATION : EngineUpdates.TAF);
-      taPrefs.setOaExecutablePath(existing ? Path.of(oaExecutableTextField.getText().trim()) : null);
+      taPrefs.setOaExecutablePath(existing
+          ? OaPlatform.resolveExecutable(Path.of(oaExecutableTextField.getText().trim())) : null);
     }
   }
 
@@ -458,7 +476,7 @@ public class FeaturedModInstallController implements Controller<Node> {
 
     File result = chooser.showOpenDialog(getRoot().getScene().getWindow());
     if (result != null) {
-      oaExecutableTextField.setText(result.toString());
+      oaExecutableTextField.setText(OaPlatform.resolveExecutable(result.toPath()).toString());
     }
   }
 

@@ -40,6 +40,8 @@ import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
 
 import java.lang.invoke.MethodHandles;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.regex.Pattern;
@@ -259,6 +261,13 @@ public class LoginController implements Controller<Pane> {
     usernameInput.setText(Strings.nullToEmpty(username));
     autoLoginCheckBox.setSelected(isAutoLogin);
 
+    if (isUidToolMissing()) {
+      loginErrorLabel.setText(i18n.get("mac.login.unavailable"));
+      loginErrorLabel.setVisible(true);
+      loginButton.setDisable(true);
+      return;
+    }
+
     initializeFuture.thenRun(() -> {
       if (loginAllowed == null) {
         log.error("loginAllowed not set for unknown reason. Possible race condition detected. Enabling login now to preserve user experience.");
@@ -273,6 +282,12 @@ public class LoginController implements Controller<Pane> {
         passwordInput.requestFocus();
       }
     });
+  }
+
+  /** The server needs the answer of faf-uid, which its authors have not released for macOS yet. */
+  private static boolean isUidToolMissing() {
+    return com.sun.jna.Platform.isMac()
+        && Files.notExists(Path.of(System.getProperty("nativeDir", "lib"), "faf-uid"));
   }
 
   private void setShowLoginProgress(boolean show) {
