@@ -87,6 +87,7 @@ public class BrowserWatchServiceTest {
     instance = new BrowserWatchService(clientProperties, replayService, gameService, mapService, modService,
         gameUpdater, preferencesService, localAssetServerService, browserLauncher,
         notificationService);
+    instance.inGameWatchSupported = true;
   }
 
   @Test
@@ -413,6 +414,13 @@ public class BrowserWatchServiceTest {
   @Test
   public void browserOnlyWhileStagingRoomOpen() {
     when(gameService.isInStagingRoom()).thenReturn(true);
+    assertThat(instance.isBrowserOnly(), is(true));
+  }
+
+  @Test
+  public void browserOnlyWhenInGameWatchIsUnsupported() {
+    instance.inGameWatchSupported = false;
+    when(gameService.isInStagingRoom()).thenReturn(false);
     assertThat(instance.isBrowserOnly(), is(true));
   }
 

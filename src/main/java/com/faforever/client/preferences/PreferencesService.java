@@ -601,6 +601,14 @@ public class PreferencesService implements InitializingBean {
         configuration, modTechnical, prefs.isOpenAnnihilation());
   }
 
+  /**
+   * macOS has neither talauncher.exe nor replayer.exe: a mod can only be played there on Open Annihilation. Refusing
+   * early keeps a Mac player out of a battleroom they could never launch from.
+   */
+  public boolean isUnplayableOnMac(String modTechnical) {
+    return com.sun.jna.Platform.isMac() && !isOpenAnnihilation(modTechnical);
+  }
+
   public TotalAnnihilationPrefs setTotalAnnihilation(String modTechnical, Path installedExePath,
                                                      String commandLineOptions, AskAlwaysOrNever autoUpdateEnable) {
     return preferences.setTotalAnnihilation(modTechnical, installedExePath, commandLineOptions, autoUpdateEnable);

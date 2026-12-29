@@ -53,6 +53,12 @@ public class ClientUpdateServiceImpl implements ClientUpdateService {
   @VisibleForTesting
   String currentVersion;
 
+  private static class GameRunningException extends InstallerExecutionException {
+    private GameRunningException() {
+      super("Update postponed", new IOException("A game is running"));
+    }
+  }
+
   public static class InstallerExecutionException extends UncheckedIOException {
     public InstallerExecutionException(String message, IOException cause) {
       super(message, cause);
@@ -183,7 +189,7 @@ public class ClientUpdateServiceImpl implements ClientUpdateService {
   private void installMacApp(Path archive) {
     // Quitting the client would also end a running game
     if (applicationContext.getBean(GameService.class).isGameRunning()) {
-      throw new InstallerExecutionException("Update postponed", new IOException("A game is running"));
+      throw new GameRunningException();
     }
     try {
       new MacAppUpdater().install(archive);
@@ -205,8 +211,11 @@ public class ClientUpdateServiceImpl implements ClientUpdateService {
             log.warn(throwable.getMessage(), throwable.getCause());
           }
           log.warn("Error while downloading client update", throwable);
+          boolean gameRunning = throwable instanceof GameRunningException
+              || throwable.getCause() instanceof GameRunningException;
+          String message = gameRunning ? "clientUpdateGameRunning.notification" : "clientUpdateDownloadFailed.notification";
           notificationService.addNotification(
-              new PersistentNotification(i18n.get("clientUpdateDownloadFailed.notification"), WARN, singletonList(
+              new PersistentNotification(i18n.get(message), WARN, singletonList(
                   new Action(i18n.get("clientUpdateDownloadFailed.retry"), event -> downloadAndInstallInBackground(updateInfo))
               ))
           );

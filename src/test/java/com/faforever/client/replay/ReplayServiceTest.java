@@ -1,5 +1,6 @@
 package com.faforever.client.replay;
 
+import com.faforever.client.game.Game;
 import com.faforever.client.config.ClientProperties;
 import com.faforever.client.fx.PlatformService;
 import com.faforever.client.game.GameService;
@@ -179,6 +180,7 @@ public class ReplayServiceTest {
 
     instance = new ReplayService(new ClientProperties(), preferencesService, userService, replayFileReader, notificationService, gameService, playerService,
         taskService, i18n, reportingService, applicationContext, platformService, fafService, modService, mapService, publisher);
+    instance.inGameReplaySupported = true;
 
     when(preferencesService.getReplaysDirectory()).thenReturn(replayDirectory.getRoot().toPath());
     when(preferencesService.getCorruptedReplaysDirectory()).thenReturn(replayDirectory.getRoot().toPath().resolve("corrupt"));
@@ -460,5 +462,15 @@ public class ReplayServiceTest {
     instance.enrich(new Replay(), path);
 
     verify(replayFileReader).parseReplay(path);
+  }
+
+  @Test
+  public void liveReplayIsRefusedWhereTheReplayerIsMissing() {
+    instance.inGameReplaySupported = false;
+
+    instance.runLiveReplay(new Game());
+
+    verify(notificationService).addImmediateWarnNotification("mac.inGameReplayNotSupported");
+    verify(fafService, org.mockito.Mockito.never()).requestWatchTicket(org.mockito.ArgumentMatchers.anyInt());
   }
 }

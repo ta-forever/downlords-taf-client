@@ -588,7 +588,8 @@ public class TotalAnnihilationService {
         return launch(prefs.getInstalledPath(), OaCommands.playDemo(oaExe, prefs.getInstalledPath(), demo,
             prefs.getOaExtraArgs()));
       }
-      if (!Files.isRegularFile(prefs.getInstalledExePath())) {
+      // on macOS there is no TotalA.exe to fall back to
+      if (com.sun.jna.Platform.isMac() || !Files.isRegularFile(prefs.getInstalledExePath())) {
         throw new IOException("Open Annihilation cannot play this replay: " + refusal);
       }
       // The mod install also holds a working TotalA.exe: let the Cavedog stack play it

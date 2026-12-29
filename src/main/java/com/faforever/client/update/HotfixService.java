@@ -66,10 +66,10 @@ public class HotfixService {
   private static final int HTTP_FOLLOW_LIMIT = 5;
 
   /**
-   * The official release this code is based on. The macOS build carries no version number, so that it never passes for
-   * an official one, but repairs of mod files still have to know how old it is. To be raised with the code.
+   * The official release this code is based on, for builds made without a version number: repairs of mod files have to
+   * know how old the code is. To be raised with the code.
    */
-  static final String OFFICIAL_BASE_VERSION = "2026.11.30";
+  static final String OFFICIAL_BASE_VERSION = "2026.12.29";
 
   /**
    * Names of native binaries that {@link TotalAnnihilationService#resolveNativeBinary(String)}

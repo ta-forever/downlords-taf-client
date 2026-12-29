@@ -445,14 +445,15 @@ public class MainController implements Controller<Node> {
     enterLoggedOutState();
 
     JavaFxUtil.assertApplicationThread();
-    // On macOS the window always opens full screen (below). It is not maximized first, so that leaving full screen gives
-    // back a window of the size the player left it.
-    stage.setMaximized(!isMac && mainWindowPrefs.getMaximized());
+    // A Mac player can ask for full screen (below). The window is then not maximized first, so that leaving full screen
+    // gives back a window of the size the player left it.
+    boolean openFullScreen = isMac && mainWindowPrefs.getOpenFullScreen();
+    stage.setMaximized(!openFullScreen && mainWindowPrefs.getMaximized());
     if (!stage.isMaximized()) {
       setWindowPosition(stage, mainWindowPrefs);
     }
     registerWindowListeners();
-    if (isMac) {
+    if (openFullScreen) {
       // Later, once the window is on screen
       javafx.application.Platform.runLater(ch.micheljung.fxwindow.MacStage::enterFullScreen);
     }
@@ -644,7 +645,11 @@ public class MainController implements Controller<Node> {
 
   public void onRevealGamePaths() {
     preferencesService.getPreferences().getTotalAnnihilationAllMods().forEach(
-        (prefs) -> this.platformService.reveal(prefs.getInstalledExePath())
+        (prefs) -> {
+          if (prefs.getInstalledExePath() != null) {
+            this.platformService.reveal(prefs.getInstalledExePath());
+          }
+        }
     );
   }
 

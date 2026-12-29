@@ -227,6 +227,17 @@ public class GameServiceTest extends AbstractPlainJavaFxTest {
   }
 
   @Test
+  public void testJoinGameRefusedWhenTheModCannotRunOnThisMac() throws Exception {
+    Game game = GameBuilder.create().defaultValues().get();
+    when(preferencesService.isUnplayableOnMac(game.getFeaturedMod())).thenReturn(true);
+
+    instance.joinGame(game, null).toCompletableFuture().get(TIMEOUT, TIME_UNIT);
+
+    verify(notificationService).addImmediateWarnNotification("mac.modNotSupported", game.getFeaturedMod());
+    verify(fafService, never()).requestJoinGame(game.getId(), null);
+  }
+
+  @Test
   public void testJoinGameNoLaunchNoGameRatingType() throws Exception {
     Game game = GameBuilder.create().defaultValues().ratingType(null).get();
 

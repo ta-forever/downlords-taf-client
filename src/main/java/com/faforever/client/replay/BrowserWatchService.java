@@ -239,9 +239,13 @@ public class BrowserWatchService {
     return !Strings.isNullOrEmpty(clientProperties.getLiveViewer().getUrlFormat());
   }
 
+  /** The in-game replayer is replayer.exe, which the macOS build does not have. */
+  @com.google.common.annotations.VisibleForTesting
+  boolean inGameWatchSupported = !com.sun.jna.Platform.isMac();
+
   /**
    * True when watching is possible right now but ONLY in the browser: the player is sitting in a
-   * staging room they haven't launched yet.
+   * staging room they haven't launched yet, or on macOS.
    *
    * The in-game replayer can't run then — {@code GameService.canStartReplay()} refuses to start a
    * second TA while a game process is up — but a browser tab costs the staging room nothing, so
@@ -253,7 +257,7 @@ public class BrowserWatchService {
    * they were before this existed.
    */
   public boolean isBrowserOnly() {
-    return isAvailable() && gameService.isInStagingRoom();
+    return isAvailable() && (!inGameWatchSupported || gameService.isInStagingRoom());
   }
 
   /**
