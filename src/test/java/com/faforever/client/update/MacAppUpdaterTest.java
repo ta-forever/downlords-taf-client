@@ -90,7 +90,7 @@ public class MacAppUpdaterTest {
     Files.delete(app.resolve("Contents/Resources/native/faf-uid"));
 
     IOException e = assertThrows(IOException.class,
-        () -> new MacAppUpdater().start(tar(source), appBundle, 1));
+        () -> new MacAppUpdater().start(zip(source), appBundle, 1));
 
     assertThat(e.getMessage(), containsString("faf-uid"));
     assertThat(versionOf(appBundle), is("old"));
@@ -148,14 +148,16 @@ public class MacAppUpdaterTest {
   private Path archiveOf(String version) throws Exception {
     Path source = folder.newFolder().toPath();
     createApp(source, version);
-    return tar(source);
+    return zip(source);
   }
 
-  private Path tar(Path source) throws Exception {
+  private Path zip(Path source) throws Exception {
     Path archive = folder.newFile().toPath();
-    Process tar = new ProcessBuilder("/usr/bin/tar", "-czf", archive.toString(), "-C", source.toString(), "TAF.app")
+    // As tools/macos/package.sh does
+    Process ditto = new ProcessBuilder("/usr/bin/ditto", "-c", "-k", "--norsrc", "--keepParent",
+        source.resolve("TAF.app").toString(), archive.toString())
         .inheritIO().start();
-    assertThat(tar.waitFor(), is(0));
+    assertThat(ditto.waitFor(), is(0));
     return archive;
   }
 

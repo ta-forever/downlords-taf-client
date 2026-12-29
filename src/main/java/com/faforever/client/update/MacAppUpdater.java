@@ -16,7 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Replaces the running TAF.app on macOS, where an update is a tar.gz of the whole application instead of an installer.
+ * Replaces the running TAF.app on macOS, where an update is a zip of the whole application instead of an installer.
  * The archive is unpacked and checked next to the application, then a small script swaps the two once this process has
  * ended. The replaced version is kept as "TAF.app.previous" and put back if the new one does not start. Settings live
  * outside the application and are not touched.
@@ -119,16 +119,17 @@ public class MacAppUpdater {
   }
 
   private void extract(Path archive, Path target) throws IOException {
-    Process tar = new ProcessBuilder("/usr/bin/tar", "-xzf", archive.toAbsolutePath().toString(), "-C", target.toString())
+    // Unlike ZipInputStream, ditto keeps the permissions and symbolic links
+    Process ditto = new ProcessBuilder("/usr/bin/ditto", "-x", "-k", archive.toAbsolutePath().toString(), target.toString())
         .redirectErrorStream(true)
         .redirectOutput(ProcessBuilder.Redirect.DISCARD)
         .start();
     try {
-      if (tar.waitFor() != 0) {
+      if (ditto.waitFor() != 0) {
         throw new IOException("Could not unpack " + archive);
       }
     } catch (InterruptedException e) {
-      tar.destroy();
+      ditto.destroy();
       Thread.currentThread().interrupt();
       throw new IOException("Interrupted while unpacking " + archive, e);
     }

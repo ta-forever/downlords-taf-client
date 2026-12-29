@@ -204,6 +204,7 @@ compileTestJava {
   // Self-contained Ed25519 update-signature verifier test (no broken siblings in update/).
   include '**/update/UpdateSignatureVerifierTest.java'
   include '**/update/MacAppUpdaterTest.java'
+  include '**/update/CheckForBetaUpdateTaskMacAssetTest.java'
   // Watch-in-browser live viewer: watch menu, viewer URL composition, local asset server (Contract A).
   include '**/vault/replay/WatchButtonControllerTest.java'
   // Encrypted local demo recovery: decrypts a fixture produced by the Delphi recorder itself,

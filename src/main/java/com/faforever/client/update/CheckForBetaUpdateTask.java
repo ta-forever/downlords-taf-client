@@ -18,6 +18,7 @@ import org.springframework.web.client.RestTemplate;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 
 @Component
 @Slf4j
@@ -72,7 +73,11 @@ public class CheckForBetaUpdateTask extends CompletableTask<UpdateInfo> {
     } else if (com.sun.jna.Platform.isLinux()) {
       asset = getAssetOfFileWithEnding(latestRelease, ".tar.gz");
     } else if (com.sun.jna.Platform.isMac()) {
-      asset = getAssetOfFileWithEnding(latestRelease, ".tar.gz");
+      asset = findMacAsset(latestRelease.getAssets()).orElse(null);
+      if (asset == null) {
+        log.info("Release {} has no macOS package", latestRelease.getTagName());
+        return null;
+      }
     } else {
       log.warn("Could not determine operating system");
       return null;
@@ -86,6 +91,13 @@ public class CheckForBetaUpdateTask extends CompletableTask<UpdateInfo> {
         latestRelease.getReleaseNotes(),
         latestRelease.isPrerelease()
     );
+  }
+
+  /** By name, not only by ending: the 32-bit Windows package is a .zip too. */
+  static Optional<GitHubAssets> findMacAsset(List<GitHubAssets> assets) {
+    return assets.stream()
+        .filter(asset -> asset.getName().startsWith("tafclient_macos_") && asset.getName().endsWith(".zip"))
+        .findFirst();
   }
 
   private GitHubAssets getAssetOfFileWithEnding(GitHubRelease latestRelease, String ending) {

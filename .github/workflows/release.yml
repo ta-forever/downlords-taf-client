@@ -11,9 +11,31 @@ on:
         required: false
         type: string
         default: ""
+      mac_only:
+        description: 'Trial: only build the macOS package, as an artifact of this run. No release is made'
+        required: false
+        type: boolean
+        default: false
 
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.set_version.outputs.tag }}
+    steps:
+      - name: Set Version
+        id: set_version
+        run: |
+          if [[ "${{ github.event.inputs.version_override }}" != "" ]]; then
+            tag=${{ github.event.inputs.version_override }}
+          else
+            tag=$(date +%Y.%-m.%-d)
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
   release:
+    needs: version
+    if: ${{ !inputs.mac_only }}
     environment: deploy
     runs-on: ubuntu-latest
     env:
@@ -35,16 +57,6 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Set Version
-        id: set_version
-        run: |
-          if [[ "${{ github.event.inputs.version_override }}" != "" ]]; then
-            tag=${{ github.event.inputs.version_override }}
-          else
-            tag=$(date +%Y.%-m.%-d)
-          fi
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-
       - name: Download Install4j
         run: |
           mkdir -p "$HOME/install4j"
@@ -53,7 +65,7 @@ jobs:
 
       - name: Build Windows Files
         run: |
-          ./gradlew -Pversion="${{ steps.set_version.outputs.tag }}" \
+          ./gradlew -Pversion="${{ needs.version.outputs.tag }}" \
           -PjavafxPlatform=win \
           -Pinstall4jHomeDir=$HOME/$INSTALL4J_DIR \
           -Pinstall4jLicense=${{ secrets.INSTALL4J_LICENSE }} \
@@ -63,7 +75,7 @@ jobs:
 
       - name: Build Windows x86 Files
         run: |
-          ./gradlew -Pversion="${{ steps.set_version.outputs.tag }}" \
+          ./gradlew -Pversion="${{ needs.version.outputs.tag }}" \
           -PjavafxPlatform=win-x86 \
           -Pinstall4jHomeDir=$HOME/$INSTALL4J_DIR \
           -Pinstall4jLicense=${{ secrets.INSTALL4J_LICENSE }} \
@@ -80,7 +92,7 @@ jobs:
 
       - name: Build Linux Files
         run: |
-          ./gradlew -Pversion="${{ steps.set_version.outputs.tag }}" \
+          ./gradlew -Pversion="${{ needs.version.outputs.tag }}" \
           -PjavafxPlatform=linux \
           -Pinstall4jHomeDir=$HOME/$INSTALL4J_DIR \
           -Pinstall4jLicense=${{ secrets.INSTALL4J_LICENSE }} \
@@ -95,10 +107,78 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           commit: ${{ github.sha }}
-          tag: v${{ steps.set_version.outputs.tag }}
+          tag: v${{ needs.version.outputs.tag }}
           draft: true
           prerelease: false
           generateReleaseNotes: true
           token: ${{ secrets.GITHUB_TOKEN }}
           artifacts: "build/install4j/tafclient_*,build/install4j/downlords-faf-client-*.txt,readme.linux.txt"
 
+  # After the draft exists, so that a failure here does not hold back the Windows and Linux packages
+  macos:
+    needs: [version, release]
+    if: ${{ !cancelled() && needs.version.result == 'success' && (inputs.mac_only || needs.release.result == 'success') }}
+    runs-on: macos-15
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.tag }}
+
+    steps:
+      - uses: actions/checkout@v5
+
+      # The last one listed runs Gradle, the JDK 21 compiles the client and is put into the application
+      - name: Set up JDK 21 and 20
+        uses: actions/setup-java@v5
+        with:
+          distribution: "temurin"
+          java-version: |
+            21
+            20.0.2+9
+          cache: 'gradle'
+
+      # The Checks workflow runs on Linux, where these are skipped
+      - name: Test What Only Runs on macOS
+        run: ./gradlew test --tests '*Mac*' --no-daemon
+
+      - name: Build TAF.app
+        run: tools/macos/package.sh "$VERSION"
+
+      # A version that opens its window removes the marker, which is how the updater knows it too (MacAppUpdater)
+      - name: Check That the Packaged Client Starts
+        run: |
+          dir="$RUNNER_TEMP/packaged"
+          mkdir "$dir"
+          ditto -x -k build/macos/tafclient_macos_*.zip "$dir"
+          dir=$(cd "$dir" && pwd -P)
+          touch "$dir/.taf-update-pending"
+          "$dir/TAF.app/Contents/MacOS/TAF" > "$RUNNER_TEMP/client.out" 2>&1 &
+          pid=$!
+          for i in $(seq 90); do
+            if [ ! -e "$dir/.taf-update-pending" ]; then
+              echo "Started within $i s"
+              kill "$pid" || true
+              exit 0
+            fi
+            kill -0 "$pid" 2>/dev/null || break
+            sleep 1
+          done
+          kill -9 "$pid" 2>/dev/null || true
+          tail -n 100 "$RUNNER_TEMP/client.out"
+          echo "::error::The packaged client did not open its window"
+          exit 1
+
+      - name: Keep the Package of a Trial Build
+        if: ${{ inputs.mac_only }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: tafclient_macos
+          path: build/macos/tafclient_macos_*.zip
+          retention-days: 7
+
+      - name: Add to the Draft Release
+        if: ${{ !inputs.mac_only }}
+        run: gh release upload "v$VERSION" build/macos/tafclient_macos_*.zip --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
