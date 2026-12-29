@@ -170,12 +170,13 @@ public class CreateGameController implements Controller<Pane> {
   public ListView<FeaturedMod> featuredModListView;
   public VBox libraryNoticeBox;
   public Label libraryNoticeLabel;
-  public Button libraryOpenOaButton;
   public ListView<MapBean> mapListView;
   public StackPane createGameRoot;
   public Button createGameButton;
   public Button updateGameButton;
   public Button installGameButton;
+  /** Set when the button under the list has nothing useful to do for the selected entry. */
+  private final javafx.beans.property.BooleanProperty installBlocked = new javafx.beans.property.SimpleBooleanProperty();
   public VBox mapPreview;
   public Pane mapPreviewPane;
   public Pane mapPreviewOverlayPane;
@@ -739,7 +740,7 @@ public class CreateGameController implements Controller<Pane> {
     titleTextField.disableProperty().bind(updateGameButton.visibleProperty());
     onlyForFriendsCheckBox.disableProperty().bind(updateGameButton.visibleProperty());
     featuredModListView.disableProperty().bind(updateGameButton.visibleProperty());
-    installGameButton.disableProperty().bind(updateGameButton.visibleProperty());
+    installGameButton.disableProperty().bind(updateGameButton.visibleProperty().or(installBlocked));
     openGameFolderButton.disableProperty().bind(updateGameButton.visibleProperty());
 
     // Reserved-slots controls are editable only in CREATE and UPDATE modes —
@@ -1276,7 +1277,11 @@ public class CreateGameController implements Controller<Pane> {
     }
     libraryHeaders.clear();
     libraryEntries.clear();
-    showLibraryNotice(snapshot, plan);
+    libraryNoticeLabel.setText(plan.placeholder()
+        ? snapshot.readiness().isReady()
+            ? i18n.get("game.create.libraryNotice.noMods")
+            : libraryPrompts.noticeFor(snapshot.readiness())
+        : null);
     FeaturedMod reselect = null;
     if (plan.header()) {
       FeaturedMod header = new FeaturedMod();
@@ -1316,6 +1321,7 @@ public class CreateGameController implements Controller<Pane> {
     } else if (selectedLibraryMod != null || placeholderWasSelected) {
       selectLastOrDefaultGameType();
     }
+    showLibraryNotice();
   }
 
   /** Whether the entry is the stand-in shown when no Library mods are installed (it can never be hosted). */
@@ -1323,29 +1329,29 @@ public class CreateGameController implements Controller<Pane> {
     return mod != null && mod == libraryPlaceholder;
   }
 
-  /** Says why the Library section offers nothing (no OA, OA not allowed, first-run setup not done). */
-  private void showLibraryNotice(LibrarySnapshot snapshot, LibraryPrompts.EntryPlan plan) {
-    String notice = plan.placeholder()
-        ? i18n.get("game.create.libraryNotice.noMods")
-        : libraryPrompts.noticeFor(snapshot.readiness());
-    libraryNoticeLabel.setText(notice);
-    libraryNoticeBox.setVisible(notice != null);
-    libraryNoticeBox.setManaged(notice != null);
-    boolean openOa = notice != null && (plan.placeholder() || libraryPrompts.offersOpenOa(snapshot.readiness()));
-    libraryOpenOaButton.setVisible(openOa);
-    libraryOpenOaButton.setManaged(openOa);
+  /** Says why the Library section offers nothing, only while its entry is selected: the column is small. */
+  private void showLibraryNotice() {
+    boolean show = isLibraryPlaceholder(featuredModListView.getSelectionModel().getSelectedItem());
+    libraryNoticeBox.setVisible(show);
+    libraryNoticeBox.setManaged(show);
   }
 
-  public void onLibraryOpenOaClicked(ActionEvent actionEvent) {
-    libraryPrompts.openOa();
+  /** Whether opening Open Annihilation can help: it cannot while there is none, or none that is accepted. */
+  private boolean canOpenOaForLibrary() {
+    LibrarySnapshot snapshot = libraryService.snapshotProperty().get();
+    return snapshot != null
+        && (snapshot.readiness().isReady() || libraryPrompts.offersOpenOa(snapshot.readiness()));
   }
 
   private void setButtonStatesForFeaturedMod(FeaturedMod featuredMod) {
+    showLibraryNotice();
+    installBlocked.set(false);
     if (isLibraryPlaceholder(featuredMod)) {
       mapPoolListView.getItems().clear();
       setAvailableMaps(featuredMod.getTechnicalName());
       // nothing to host: the install button's spot offers Open Annihilation, to install a Library mod
       installGameButton.setVisible(true);
+      installBlocked.set(!canOpenOaForLibrary());
       installGameButton.setStyle("-fx-background-color: -fx-accent");
       installGameButton.setText(i18n.get("library.prompt.openOa"));
       openGameFolderButton.setVisible(false);
@@ -1362,6 +1368,8 @@ public class CreateGameController implements Controller<Pane> {
       return;
     }
     installGameButton.setVisible(true);
+    // a Mac player could install such a mod but never play it
+    installBlocked.set(preferencesService.isUnplayableOnMac(featuredMod.getTechnicalName()));
     setAvailableMapPools(featuredMod.getTechnicalName());
     setAvailableMaps(featuredMod.getTechnicalName());
     Path installedExePath = preferencesService.getTotalAnnihilation(featuredMod.getTechnicalName()).getInstalledExePath();
@@ -1385,6 +1393,9 @@ public class CreateGameController implements Controller<Pane> {
       return selected != null && (isLibraryPlaceholder(selected) || LibraryGameInfo.isLibraryMod(selected.getTechnicalName()));
     }, featuredModListView.getSelectionModel().selectedItemProperty());
     rankedEnabledContainer.visibleProperty().bind(libraryModSelected.not());
+    // leaves the room to the list and the Library notice
+    rankedEnabledContainer.managedProperty().bind(libraryModSelected.not());
+    mapPoolListView.managedProperty().bind(libraryModSelected.not());
     rankedEnabledContainer.managedProperty().bind(rankedEnabledContainer.visibleProperty());
     mapPoolListView.visibleProperty().bind(rankedEnabledCheckBox.selectedProperty().and(libraryModSelected.not()));
     mapPoolListView.managedProperty().bind(mapPoolListView.visibleProperty());

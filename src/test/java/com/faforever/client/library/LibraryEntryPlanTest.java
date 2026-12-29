@@ -40,16 +40,12 @@ public class LibraryEntryPlanTest {
   }
 
   @Test
-  public void setupNotDoneOffersNothingSoTheNoticeIsTheOnlyPrompt() {
-    EntryPlan plan = LibraryPrompts.entryPlan(snapshot(Status.SETUP_NOT_DONE));
+  public void notReadyStillListsThePlaceholderWhichExplainsWhy() {
+    for (Status status : new Status[]{Status.SETUP_NOT_DONE, Status.NO_OA, Status.OA_VERSION_NOT_ALLOWED}) {
+      EntryPlan plan = LibraryPrompts.entryPlan(snapshot(status));
 
-    assertThat(plan.header(), is(false));
-    assertThat(plan.placeholder(), is(false));
-  }
-
-  @Test
-  public void noOaOrNotAllowedVersionOffersNoPlaceholder() {
-    assertThat(LibraryPrompts.entryPlan(snapshot(Status.NO_OA)).placeholder(), is(false));
-    assertThat(LibraryPrompts.entryPlan(snapshot(Status.OA_VERSION_NOT_ALLOWED)).placeholder(), is(false));
+      assertThat(plan.header(), is(true));
+      assertThat(plan.placeholder(), is(true));
+    }
   }
 }
