@@ -628,8 +628,8 @@ dependencies {
   implementation("io.github.micheljung:jfx-waitomo-theme:0.3.0")
   implementation("org.kitteh.irc:client-lib:8.0.0")
 
-  // JavaFX 19 stalls for 5 s at start on current macOS ("Timeout while waiting for app reactivation"); 21 does not
-  def javafxVersion = javafxPlatform.contains("mac") ? "21.0.13.1" : "19"
+  // The 32-bit Windows build stays on 19: JavaFX 21 is not released for it
+  def javafxVersion = javafxPlatform == "win-x86" ? "19" : "21.0.13.1"
   implementation("org.openjfx:javafx-base:${javafxVersion}:${javafxPlatform}")
   implementation("org.openjfx:javafx-controls:${javafxVersion}:${javafxPlatform}")
   implementation("org.openjfx:javafx-graphics:${javafxVersion}:${javafxPlatform}")
