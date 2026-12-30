@@ -47,7 +47,9 @@ import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.GridPane;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.DirectoryChooser;
 import javafx.stage.FileChooser;
@@ -104,9 +106,11 @@ public class FeaturedModInstallController implements Controller<Node> {
   public GridPane newInstallParamsGridPane;
   public VBox containerLayout;
   public ScrollPane containerScrollPane;
+  public StackPane optionsStackPane;
   public TextField commandLineTextField;
   public VBox engineBox;
   public VBox oaOptionsBox;
+  public HBox oaExecutableBox;
   public ToggleGroup engineToggleGroup;
   public ToggleGroup oaModeToggleGroup;
   public RadioButton cavedogRadioButton;
@@ -122,8 +126,8 @@ public class FeaturedModInstallController implements Controller<Node> {
   public ToggleButton downloadLinksButton;
   public TextArea downloadLinksTextArea;
 
-  /** Room for the dialog's title, description, buttons and margins. */
-  private static final double HEIGHT_AROUND_OPTIONS = 280;
+  /** The options scroll within at least this height, however small the screen is. */
+  private static final double MIN_OPTIONS_HEIGHT = 100;
 
   private FeaturedMod featuredMod;
   private Optional<CompletableFuture<Path>> installedPathFuture;
@@ -148,6 +152,10 @@ public class FeaturedModInstallController implements Controller<Node> {
 
     oaOptionsBox.visibleProperty().bind(oaRadioButton.selectedProperty());
     oaOptionsBox.managedProperty().bind(oaRadioButton.selectedProperty());
+    oaExecutableBox.visibleProperty().bind(oaExistingRadioButton.selectedProperty());
+    oaExecutableBox.managedProperty().bind(oaExecutableBox.visibleProperty());
+    oaStatusLabel.visibleProperty().bind(oaStatusLabel.textProperty().isNotEmpty());
+    oaStatusLabel.managedProperty().bind(oaStatusLabel.visibleProperty());
     oaExecutableTextField.disableProperty().bind(oaExistingRadioButton.selectedProperty().not());
     oaExecutableButton.disableProperty().bind(oaExistingRadioButton.selectedProperty().not());
     oaModeToggleGroup.selectedToggleProperty().addListener((obs, oldValue, newValue) -> updateOaUpdatesLabel());
@@ -157,7 +165,9 @@ public class FeaturedModInstallController implements Controller<Node> {
     oaExistingRadioButton.selectedProperty().addListener((obs, oldValue, newValue) -> updateOaStatus());
 
     downloadLinksTextArea.visibleProperty().bind(downloadLinksButton.selectedProperty());
-    JavaFxUtil.bindManagedToVisible(downloadLinksButton, downloadLinksTextArea);
+    // still managed, so the dialog keeps its size
+    containerScrollPane.visibleProperty().bind(downloadLinksButton.selectedProperty().not());
+    JavaFxUtil.bindManagedToVisible(downloadLinksButton);
     ClickableUrls.install(downloadLinksTextArea, i18n);
 
     newInstallParamsGridPane.disableProperty().bind(useExistingCheckBox.selectedProperty());
@@ -170,17 +180,25 @@ public class FeaturedModInstallController implements Controller<Node> {
 
     Scene scene = uiService.createScene(getRoot());
     stage.setScene(scene);
-    // the engine options make the dialog taller than a small screen: scroll them, and keep the buttons in sight
-    containerScrollPane.setMaxHeight(Math.max(200, Screen.getPrimary().getVisualBounds().getHeight() - HEIGHT_AROUND_OPTIONS));
-    oaOptionsBox.visibleProperty().addListener((obs, oldValue, newValue) -> Platform.runLater(this::fitStage));
     stage.show();
 
     // the window does not follow the size of its content by itself
-    Stream.of(oaOptionsBox, downloadLinksTextArea).forEach(node ->
-        node.managedProperty().addListener((obs, oldValue, newValue) -> stage.sizeToScene()));
+    containerLayout.heightProperty().addListener((obs, oldValue, newValue) -> Platform.runLater(this::fitStage));
   }
 
   private void fitStage() {
+    Screen screen = Screen.getScreensForRectangle(stage.getX(), stage.getY(), stage.getWidth(), stage.getHeight())
+        .stream().findFirst().orElseGet(Screen::getPrimary);
+    fitStage(screen.getVisualBounds().getHeight());
+  }
+
+  /** Scrolls the options if the dialog would be taller than the screen otherwise: the buttons must stay in sight. */
+  void fitStage(double screenHeight) {
+    Parent root = getRoot();
+    root.applyCss();
+    double width = root.prefWidth(-1);
+    double heightAroundOptions = root.prefHeight(width) - optionsStackPane.prefHeight(-1);
+    containerScrollPane.setMaxHeight(Math.max(MIN_OPTIONS_HEIGHT, screenHeight - heightAroundOptions));
     stage.sizeToScene();
     stage.centerOnScreen();
   }
@@ -223,15 +241,13 @@ public class FeaturedModInstallController implements Controller<Node> {
 
     }
     // some sections may have been hidden for this mod
-    stage.sizeToScene();
+    fitStage();
   }
 
   /** For those who want to install the mod by hand: many mods are no longer published anywhere else. */
   private void configureDownloadLinks(List<String> urls) {
     downloadLinksButton.setVisible(!urls.isEmpty());
     downloadLinksTextArea.setText(String.join("\n", urls));
-    // long URLs take two lines; beyond 8 lines it scrolls
-    downloadLinksTextArea.setPrefRowCount(Math.min(2 * urls.size(), 8));
   }
 
   /** The engine section is only offered for mods the server allows Open Annihilation for. */

@@ -22,11 +22,11 @@
 <?import javafx.scene.control.ToggleGroup?>
 <StackPane xmlns:fx="http://javafx.com/fxml/1" fx:id="featuredModInstallControllerRoot" styleClass="dialog-framed"
            xmlns="http://javafx.com/javafx/8.0.111" fx:controller="com.faforever.client.mod.FeaturedModInstallController">
-    <VBox spacing="10">
+    <VBox spacing="8">
         <GridPane hgap="10.0" vgap="10.0">
             <columnConstraints>
-                <ColumnConstraints hgrow="NEVER" minWidth="60.0" prefWidth="120.0"/>
-                <ColumnConstraints hgrow="NEVER" minWidth="170.0" prefWidth="340.0"/>
+                <ColumnConstraints hgrow="NEVER" minWidth="60.0" prefWidth="190.0"/>
+                <ColumnConstraints hgrow="NEVER" minWidth="170.0" prefWidth="270.0"/>
                 <ColumnConstraints hgrow="NEVER" minWidth="30.0" prefWidth="60.0"/>
             </columnConstraints>
             <rowConstraints>
@@ -40,15 +40,17 @@
         </GridPane>
         <Label fx:id="descriptionLabel" text="%installFeaturedMod.description" wrapText="true" prefWidth="520"/>
         <Separator/>
-        <ScrollPane fx:id="containerScrollPane" fitToWidth="true" hbarPolicy="NEVER">
-        <VBox fx:id="containerLayout" spacing="10">
+        <!-- The links take the place of the options, so that showing them never makes the dialog taller -->
+        <StackPane fx:id="optionsStackPane">
+        <ScrollPane fx:id="containerScrollPane" fitToWidth="true" hbarPolicy="NEVER" minHeight="0">
+        <VBox fx:id="containerLayout" spacing="8">
             <fx:define>
                 <ToggleGroup fx:id="engineToggleGroup"/>
                 <ToggleGroup fx:id="oaModeToggleGroup"/>
             </fx:define>
             <VBox fx:id="engineBox" spacing="6">
-                <Label text="%installFeaturedMod.engine.label" styleClass="header"/>
-                <HBox spacing="20">
+                <HBox spacing="20" alignment="CENTER_LEFT">
+                    <Label text="%installFeaturedMod.engine.label" minWidth="-Infinity"/>
                     <RadioButton fx:id="cavedogRadioButton" mnemonicParsing="false"
                                  text="%installFeaturedMod.engine.cavedog" toggleGroup="$engineToggleGroup"/>
                     <RadioButton fx:id="oaRadioButton" mnemonicParsing="false"
@@ -64,7 +66,7 @@
                                  text="%installFeaturedMod.oa.selfUpdating" toggleGroup="$oaModeToggleGroup"/>
                     <RadioButton fx:id="oaExistingRadioButton" mnemonicParsing="false"
                                  text="%installFeaturedMod.oa.existing" toggleGroup="$oaModeToggleGroup"/>
-                    <HBox spacing="10">
+                    <HBox fx:id="oaExecutableBox" spacing="10">
                         <TextField fx:id="oaExecutableTextField" HBox.hgrow="ALWAYS" maxWidth="1.7976931348623157E308"
                                    promptText="%installFeaturedMod.oa.exePrompt"/>
                         <Button fx:id="oaExecutableButton" mnemonicParsing="false" onAction="#onOaExecutableButton" text="..."/>
@@ -79,10 +81,10 @@
                       GridPane.rowIndex="0" GridPane.columnIndex="1">
               <tooltip><Tooltip text="%installFeaturedMod.useExistingCheckBox.tooltip"/></tooltip>
             </CheckBox>
-            <GridPane fx:id="newInstallParamsGridPane" hgap="10.0" vgap="10.0">
+            <GridPane fx:id="newInstallParamsGridPane" hgap="10.0" vgap="6.0">
               <columnConstraints>
-                <ColumnConstraints hgrow="NEVER" minWidth="60.0" prefWidth="120.0"/>
-                <ColumnConstraints hgrow="NEVER" minWidth="170.0" prefWidth="340.0"/>
+                <ColumnConstraints hgrow="NEVER" minWidth="60.0" prefWidth="190.0"/>
+                <ColumnConstraints hgrow="NEVER" minWidth="170.0" prefWidth="270.0"/>
                 <ColumnConstraints hgrow="NEVER" minWidth="30.0" prefWidth="60.0"/>
               </columnConstraints>
               <rowConstraints>
@@ -90,7 +92,7 @@
               </rowConstraints>
 
               <Label maxHeight="1.7976931348623157E308"
-                     maxWidth="1.7976931348623157E308" prefHeight="22.0" prefWidth="225.0"
+                     maxWidth="1.7976931348623157E308" prefWidth="225.0"
                      text="%installFeaturedMod.originalTaPathLabel" wrapText="true"
                      GridPane.rowIndex="0" GridPane.columnIndex="0"/>
               <TextField fx:id="originalTaPathTextField" maxWidth="1.7976931348623157E308"
@@ -101,9 +103,9 @@
               <Button maxWidth="1.7976931348623157E308" mnemonicParsing="false" onAction="#onOriginalTaPathButton"
                       text="..." GridPane.rowIndex="0" GridPane.columnIndex="2"/>
 
-              <VBox visible="false">
+              <VBox visible="false" managed="false">
                   <Label maxHeight="1.7976931348623157E308"
-                         maxWidth="1.7976931348623157E308" prefHeight="22.0" prefWidth="225.0"
+                         maxWidth="1.7976931348623157E308" prefWidth="225.0"
                          text="%installFeaturedMod.installPackageUrlLabel" wrapText="true"
                          GridPane.rowIndex="1" GridPane.columnIndex="0"/>
                   <TextField fx:id="installPackageUrlTextField" maxWidth="1.7976931348623157E308"
@@ -116,21 +118,21 @@
               </VBox>
             </GridPane>
 
-            <GridPane fx:id="settingsGridPane" hgap="10.0" vgap="10.0">
+            <GridPane fx:id="settingsGridPane" hgap="10.0" vgap="6.0">
               <columnConstraints>
-                <ColumnConstraints hgrow="NEVER" minWidth="60.0" prefWidth="120.0"/>
-                <ColumnConstraints hgrow="NEVER" minWidth="170.0" prefWidth="340.0"/>
+                <ColumnConstraints hgrow="NEVER" minWidth="60.0" prefWidth="190.0"/>
+                <ColumnConstraints hgrow="NEVER" minWidth="170.0" prefWidth="270.0"/>
                 <ColumnConstraints hgrow="NEVER" minWidth="30.0" prefWidth="60.0"/>
               </columnConstraints>
               <rowConstraints>
                 <RowConstraints vgrow="NEVER"/>
               </rowConstraints>
               <Label fx:id="installPathCopyToLabel" maxHeight="1.7976931348623157E308"
-                   maxWidth="1.7976931348623157E308" prefHeight="44.0" prefWidth="225.0"
+                   maxWidth="1.7976931348623157E308" prefWidth="225.0"
                    text="%installFeaturedMod.installPathCopyToLabel" wrapText="true"
                    GridPane.rowIndex="0" GridPane.columnIndex="0"/>
               <Label fx:id="installPathExistingLabel" maxHeight="1.7976931348623157E308"
-                   maxWidth="1.7976931348623157E308" prefHeight="44.0" prefWidth="225.0"
+                   maxWidth="1.7976931348623157E308" prefWidth="225.0"
                    text="%installFeaturedMod.installPathExistingLabel" wrapText="true"
                    GridPane.rowIndex="0" GridPane.columnIndex="0"/>
               <TextField fx:id="installPathTextField" maxWidth="1.7976931348623157E308"
@@ -141,7 +143,7 @@
                     GridPane.rowIndex="0" GridPane.columnIndex="2"/>
 
               <Label maxHeight="1.7976931348623157E308"
-                     maxWidth="1.7976931348623157E308" prefHeight="22.0" prefWidth="225.0"
+                     maxWidth="1.7976931348623157E308" prefWidth="225.0"
                      text="%installFeaturedMod.commandLineLabel" wrapText="true"
                      GridPane.rowIndex="1" GridPane.columnIndex="0"/>
               <TextField fx:id="commandLineTextField" maxWidth="1.7976931348623157E308"
@@ -151,7 +153,7 @@
               </TextField>
 
               <Label maxHeight="1.7976931348623157E308"
-                   maxWidth="1.7976931348623157E308" prefHeight="44.0" prefWidth="225.0"
+                   maxWidth="1.7976931348623157E308" prefWidth="225.0"
                    text="%installFeaturedMod.autoUpdateComboBox" wrapText="true"
                    GridPane.rowIndex="2" GridPane.columnIndex="0"/>
               <ComboBox fx:id="autoUpdateComboBox" GridPane.rowIndex="2" GridPane.columnIndex="1">
@@ -160,8 +162,9 @@
             </GridPane>
         </VBox>
         </ScrollPane>
-        <TextArea fx:id="downloadLinksTextArea" editable="false" minHeight="-Infinity" prefWidth="520"
+        <TextArea fx:id="downloadLinksTextArea" editable="false" minHeight="0" prefHeight="60" prefWidth="520"
                   styleClass="selectable-text" wrapText="true"/>
+        </StackPane>
         <Separator/>
         <ButtonBar fx:id="buttonBar">
           <buttons>

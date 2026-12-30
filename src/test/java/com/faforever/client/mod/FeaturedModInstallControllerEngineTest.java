@@ -84,14 +84,15 @@ public class FeaturedModInstallControllerEngineTest extends AbstractPlainJavaFxT
     load(false, "{\"url\":\"https://x.org/mods/a-first-package.zip; https://x.org/mods/some/much/longer/path/to/show/how/it/wraps/Second%20Package%20v2.0.zip;\"}");
     assertThat(instance.downloadLinksButton.isVisible(), is(true));
     assertThat(instance.downloadLinksTextArea.isVisible(), is(false));
-    assertThat(instance.downloadLinksTextArea.isManaged(), is(false));
     double heightBefore = instance.getRoot().getScene().getWindow().getHeight();
 
     runOnFxThreadAndWait(() -> instance.downloadLinksButton.setSelected(true));
     assertThat(instance.downloadLinksTextArea.isVisible(), is(true));
     assertThat(instance.downloadLinksTextArea.getText(),
         is("https://x.org/mods/a-first-package.zip\nhttps://x.org/mods/some/much/longer/path/to/show/how/it/wraps/Second%20Package%20v2.0.zip"));
-    assertThat(instance.getRoot().getScene().getWindow().getHeight() > heightBefore, is(true));
+    // the links replace the options: a taller dialog would push the buttons off a small screen
+    assertThat(instance.containerScrollPane.isVisible(), is(false));
+    assertThat(instance.getRoot().getScene().getWindow().getHeight(), is(heightBefore));
     saveIfRequested();
   }
 
@@ -99,6 +100,26 @@ public class FeaturedModInstallControllerEngineTest extends AbstractPlainJavaFxT
   public void noDownloadLinksButtonWithoutAnInstallPackage() throws Exception {
     load(false, "{}");
     assertThat(instance.downloadLinksButton.isVisible(), is(false));
+  }
+
+  @Test
+  public void theOptionsScrollOnASmallScreen() throws Exception {
+    load(true, "{\"url\":\"https://x.org/a.zip; https://x.org/b.zip; https://x.org/c.zip; https://x.org/d.zip\"}");
+    runOnFxThreadAndWait(() -> {
+      instance.oaRadioButton.setSelected(true);
+      instance.oaExistingRadioButton.setSelected(true);
+    });
+    WaitForAsyncUtils.waitForFxEvents();
+
+    for (boolean links : new boolean[]{false, true}) {
+      runOnFxThreadAndWait(() -> {
+        instance.downloadLinksButton.setSelected(links);
+        instance.fitStage(400);
+        instance.getRoot().layout();
+      });
+      assertThat(instance.getRoot().getScene().getWindow().getHeight() <= 400, is(true));
+      assertThat(instance.buttonBar.localToScene(instance.buttonBar.getBoundsInLocal()).getMaxY() <= 400, is(true));
+    }
   }
 
   /** For looking at the result: set the environment variable URL_SNAPSHOT_DIR. */
