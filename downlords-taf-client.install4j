@@ -6,7 +6,7 @@
       <registry />
       <directory location="jre" />
     </searchSequence>
-    <jreBundles jdkProviderId="Liberica" release="25/25.0.5.1+5" />
+    <jreBundles jdkProviderId="Liberica" release="21/21.0.13.1+5" />
   </application>
   <files>
     <roots>
@@ -258,6 +258,22 @@ return console.askOkCancel(message, true);
           <screen id="8" beanClass="com.install4j.runtime.beans.screens.InstallationScreen" rollbackBarrier="true">
             <actions>
               <action id="118" beanClass="com.install4j.runtime.beans.actions.UninstallPreviousAction" />
+              <action name="Delete what the previous uninstaller left" id="887" beanClass="com.install4j.runtime.beans.actions.files.DeleteFileAction" actionElevationType="elevated">
+                <serializedBean>
+                  <property name="files" type="array" class="java.io.File" length="1">
+                    <element index="0">
+                      <object class="java.io.File">
+                        <string>${installer:sys.installationDir}/lib</string>
+                      </object>
+                    </element>
+                  </property>
+                  <property name="recursive" type="boolean" value="true" />
+                </serializedBean>
+                <condition>// The uninstallers of 2026.12.29 to 2026.12.31 fail when an update runs them (Java 25). Every jar in lib is loaded,
+// so without this the old version keeps running. The check protects a folder that is not ours.
+String[] clientJars = new File(context.getInstallationDirectory(), "lib").list((dir, name) -&gt; name.startsWith("downlords-faf-client-"));
+return clientJars != null &amp;&amp; clientJars.length &gt; 0;</condition>
+              </action>
               <action id="9" beanClass="com.install4j.runtime.beans.actions.InstallFilesAction" actionElevationType="elevated" failureStrategy="askRetryQuit" errorMessage="${i18n:FileCorrupted}" />
               <action id="10" beanClass="com.install4j.runtime.beans.actions.desktop.CreateProgramGroupAction" actionElevationType="elevated">
                 <serializedBean>
@@ -715,7 +731,7 @@ return console.askYesNo(message, true);
         <entry location="natives/bin/maptool" />
         <entry location="natives/faf-uid" />
       </exclude>
-      <jreBundle jdkProviderId="Liberica" release="21/21.0.13.1+5" usePack200="false" overrideJdkRelease="true" directDownload="true" />
+      <jreBundle usePack200="false" directDownload="true" />
     </windows>
     <unixArchive name="Unix Archive x64" id="331" installDir="downlords-taf-client-${compiler:sys.version}-x64" architecture="64">
       <exclude>
