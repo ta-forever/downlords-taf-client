@@ -479,7 +479,7 @@ public class TotalAnnihilationService {
       this.launchServerPort = oaLaunchServer.start();
       return;
     }
-    oaProfileInstaller.ensureInstalled(modTechnical, prefs.getInstalledPath());
+    oaProfileInstaller.ensureInstalled(modTechnical, prefs.getInstalledPath(), mode == OaLaunchServer.Mode.GAME);
     if (mode == OaLaunchServer.Mode.GAME) {
       String problem = oaInstallationService.checkProfile(modTechnical, oaExe, prefs.getInstalledPath());
       if (problem != null) {
@@ -504,7 +504,7 @@ public class TotalAnnihilationService {
     TotalAnnihilationPrefs prefs = preferencesService.getTotalAnnihilation(modTechnical);
     if (isOpenAnnihilation(modTechnical)) {
       Path oaExe = oaInstallationService.ensureExecutable(modTechnical).join();
-      oaProfileInstaller.ensureInstalled(modTechnical, prefs.getInstalledPath());
+      oaProfileInstaller.ensureInstalled(modTechnical, prefs.getInstalledPath(), false);
       return launch(prefs.getInstalledPath(), OaCommands.offline(oaExe, prefs.getInstalledPath(),
           true, oaArgs(prefs.getOaExtraArgs())));
     }
@@ -551,7 +551,7 @@ public class TotalAnnihilationService {
         false, proactiveResend, maxPacketSize, gpgNetUrl, demoCompilerUrl, ircUrl,
         preferencesService.getNewLogFile("game", uid), this.launchServerPort, isRated, additionalArgs, openAnnihilation,
         openAnnihilation && !LibraryGameInfo.isLibraryMod(modTechnical)
-            ? oaProfileInstaller.networkVersion(modTechnical).orElse(null) : null);
+            ? oaProfileInstaller.networkVersion(modTechnical, prefs.getInstalledPath()).orElse(null) : null);
 
     return launch(getNativeGpgnet4taDir(), gpgnet4taCommand);
   }
@@ -582,7 +582,7 @@ public class TotalAnnihilationService {
       // A vault/local .tad needs no replayer, no launch server and no DirectPlay: OA plays it itself.
       Path oaExe = oaInstallationService.ensureExecutable(modTechnical).join();
       Path demo = Paths.get(replayUrlOrPath);
-      oaProfileInstaller.ensureInstalled(modTechnical, prefs.getInstalledPath());
+      oaProfileInstaller.ensureInstalled(modTechnical, prefs.getInstalledPath(), false);
       String refusal = oaInstallationService.checkDemo(oaExe, prefs.getInstalledPath(), demo);
       if (refusal == null) {
         return launch(prefs.getInstalledPath(), OaCommands.playDemo(oaExe, prefs.getInstalledPath(), demo,

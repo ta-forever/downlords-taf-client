@@ -39,7 +39,7 @@ public class OaBundledProfilesLiveTest {
     Assume.assumeTrue("no Open Annihilation at " + exe, Files.isRegularFile(exe));
     Assume.assumeTrue("no game folder at " + gameDir, Files.isDirectory(gameDir));
 
-    OaProfileInstaller installer = new OaProfileInstaller();
+    OaProfileInstaller installer = new OaProfileInstaller(mock(PreferencesService.class));
     OaInstallationService service = new OaInstallationService(mock(PreferencesService.class));
     for (String mod : MODS) {
       Path dir = temp.newFolder("mod-" + mod).toPath();

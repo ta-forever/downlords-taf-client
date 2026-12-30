@@ -91,6 +91,18 @@ public class ClientConfiguration {
     String maxVersion;
     /** Expected {@code --print-profile} sim hash per allowed OA version ("0.7.3" -> hash). Optional. */
     Map<String, String> simHashes;
+    /**
+     * The mod's current OA profile, so that a new mod version needs no client release. Absent = the client's bundled
+     * profile. Mods that share an install folder share one profile: set it on "tacc", not on "ladder1v1".
+     */
+    OaProfile profile;
+  }
+
+  @Data
+  public static class OaProfile {
+    URL url;
+    /** Lower-case hex sha256 of the file at {@link #url}. A profile without one is ignored. */
+    String sha256;
   }
 
   /**
