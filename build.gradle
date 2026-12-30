@@ -188,6 +188,7 @@ compileTestJava {
   // Pins the JS string escaping that replaced JSObject.call in the chat WebView (the fleet's
   // biggest JVM-crash source) and closes the backslash-escape hole in the old quoting.
   include '**/chat/ChatJsQuoteTest.java'
+  include '**/chat/ChatEmbeddedResourcesTest.java'
   include '**/util/LogTailUtilTest.java'
   // Launched processes must not block on an unread output pipe (TA froze under Wine).
   include '**/os/OsUtilsDiscardOutputTest.java'

@@ -139,6 +139,11 @@ public abstract class AbstractChatTabController implements Controller<Tab> {
   private final ImageUploadService imageUploadService;
   private final CountryFlagService countryFlagService;
 
+  /** Data URIs of the flags and medals shown in chat, by address. Shared, as every message section needs them. */
+  private static final java.util.Map<String, String> EMBEDDED_IMAGES = new java.util.concurrent.ConcurrentHashMap<>();
+  /** Twice the height a medal has in chat, so that it stays sharp when the player zooms in. */
+  private static final int MAX_EMBEDDED_IMAGE_SIZE = 120;
+
   /**
    * Messages that arrived before the web view was ready. Those are appended as soon as it is ready.
    */
@@ -493,14 +498,56 @@ public abstract class AbstractChatTabController implements Controller<Tab> {
    */
   static String insertScript(String html, String placeholder, org.springframework.core.io.Resource script) throws IOException {
     String tag = "<script src=\"" + placeholder + "\"></script>";
-    // Only macOS runs JavaFX 21: the other systems keep loading the scripts by their address
-    if (com.sun.jna.Platform.isMac() && html.contains(tag)) {
+    if (html.contains(tag)) {
       try (Reader reader = new InputStreamReader(script.getInputStream(), java.nio.charset.StandardCharsets.UTF_8)) {
         String code = CharStreams.toString(reader).replace("</script", "<\\/script");
         html = html.replace(tag, "<script>" + code + "</script>");
       }
     }
     return html.replace(placeholder, script.getURL().toExternalForm());
+  }
+
+  /**
+   * Turns the address of an image on this PC (in our JAR or in a theme folder) into a data URI. As with the scripts, the
+   * WebView of JavaFX 21 silently refuses to load such an image into a page given as text. Other addresses, like those of
+   * avatars on the web, are returned as they are.
+   * <p>
+   * Every message section holds its own copy, and medal files have up to 700 KB. Big images are therefore scaled down.
+   */
+  static String embedLocalImage(@Nullable String url) {
+    if (url == null || !(url.startsWith("jar:") || url.startsWith("file:"))) {
+      return StringUtils.defaultString(url);
+    }
+    return EMBEDDED_IMAGES.computeIfAbsent(url, key -> {
+      try (java.io.InputStream inputStream = new URL(key).openStream()) {
+        String type = StringUtils.defaultString(java.net.URLConnection.guessContentTypeFromName(key), "image/png");
+        byte[] bytes = inputStream.readAllBytes();
+        java.awt.image.BufferedImage image = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(bytes));
+        if (image != null && Math.max(image.getWidth(), image.getHeight()) > MAX_EMBEDDED_IMAGE_SIZE) {
+          bytes = scaleDown(image);
+          type = "image/png";
+        }
+        return "data:" + type + ";base64," + java.util.Base64.getEncoder().encodeToString(bytes);
+      } catch (IOException e) {
+        // A missing picture must not cost the player the message
+        return "";
+      }
+    });
+  }
+
+  private static byte[] scaleDown(java.awt.image.BufferedImage image) throws IOException {
+    double scale = (double) MAX_EMBEDDED_IMAGE_SIZE / Math.max(image.getWidth(), image.getHeight());
+    int width = Math.max(1, (int) Math.round(image.getWidth() * scale));
+    int height = Math.max(1, (int) Math.round(image.getHeight() * scale));
+    java.awt.image.BufferedImage scaled =
+        new java.awt.image.BufferedImage(width, height, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+    java.awt.Graphics2D graphics = scaled.createGraphics();
+    // SCALE_SMOOTH averages all pixels; the medals are shrunk too far for plain interpolation
+    graphics.drawImage(image.getScaledInstance(width, height, java.awt.Image.SCALE_SMOOTH), 0, 0, null);
+    graphics.dispose();
+    java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+    javax.imageio.ImageIO.write(scaled, "png", out);
+    return out.toByteArray();
   }
 
   private void configureBrowser(WebView messagesWebView) {
@@ -884,9 +931,9 @@ public abstract class AbstractChatTabController implements Controller<Tab> {
       String avatarStyle;
       if (medalOptional.isPresent()) {
         com.faforever.client.ladder.FeaturedMedalDisplay medal = medalOptional.get();
-        avatarUrl = uiService.getThemeFileUrlOrDefault(
+        avatarUrl = embedLocalImage(uiService.getThemeFileUrlOrDefault(
             com.faforever.client.ladder.LadderUiUtil.medalIconPath(medal.getCode()),
-            UiService.DEFAULT_MEDAL_IMAGE).toString();
+            UiService.DEFAULT_MEDAL_IMAGE).toString());
         avatarTitle = com.faforever.client.ladder.LadderUiUtil.medalAvatarTooltip(
             i18n, medal.getCode(), medal.getCount());
         avatarStyle = medalAvatarStyle(compact);
@@ -943,9 +990,9 @@ public abstract class AbstractChatTabController implements Controller<Tab> {
       Optional<com.faforever.client.ladder.FeaturedMedalDisplay> medal =
           player.getId() > 0 ? ladderPointsService.peekFeaturedMedal(player.getId()) : Optional.empty();
       if (medal.isPresent()) {
-        avatarUrl = uiService.getThemeFileUrlOrDefault(
+        avatarUrl = embedLocalImage(uiService.getThemeFileUrlOrDefault(
             com.faforever.client.ladder.LadderUiUtil.medalIconPath(medal.get().getCode()),
-            UiService.DEFAULT_MEDAL_IMAGE).toString();
+            UiService.DEFAULT_MEDAL_IMAGE).toString());
         avatarTitle = com.faforever.client.ladder.LadderUiUtil.medalAvatarTooltip(
             i18n, medal.get().getCode(), medal.get().getCount());
         // Medal art is square. Reserve the same avatar box a regular avatar uses (60x30 compact,
@@ -955,7 +1002,7 @@ public abstract class AbstractChatTabController implements Controller<Tab> {
         avatarStyle = medalAvatarStyle(compact);
       }
       countryFlagUrl = countryFlagService.getCountryFlagUrl(player.getCountry())
-          .map(URL::toString)
+          .map(url -> embedLocalImage(url.toString()))
           .orElse("");
 
       if (StringUtils.isNotEmpty(player.getClan())) {
